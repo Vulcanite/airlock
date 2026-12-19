@@ -11,11 +11,10 @@ process, native), or {"overflow":1} once the cap is hit, or {"timeout":1} (writt
 the supervisor), or {"end":1}. The end line is written last, so a log without it was
 cut short (timeout, os._exit, crash).
 
-LIMITS: this is a tripwire, not a boundary. The hook lives in the same process as the
-code it watches. A determined attacker can evade it (ATTACH DATABASE, a read of
-os.environ, encoding what they send) or tamper with it (sys.addaudithook cannot be
-removed, but the log fd and file can be written to). Safety comes from what is absent
-from the sandbox, not from this file.
+LIMITS: these are hints, not proof. The hook lives in the same process as the code it
+watches, so that code can avoid it, switch it off or forge its log. In a sandbox,
+watch.py starts this file as a limited user and records the same things from outside.
+What is logged here can only add to that record.
 """
 import atexit
 import json

@@ -54,7 +54,7 @@ You can try the last row yourself: open the shop owner example and press **A mis
 | Checked | Why |
 |---|---|
 | The code the agent writes | Catches obvious attempts to open bait files |
-| Files, network attempts and programs it starts | An alarm. It can be avoided, so it isn't the main protection |
+| Files, network attempts and programs it starts | An alarm, recorded from outside the agent's reach. Useful, but not the main protection |
 | Its output and its reply | Stops fake secrets from being passed on |
 | **The actual data changes** | **The main check. Only these can reach the real system** |
 
@@ -132,7 +132,8 @@ All customers, orders and secrets are invented.
 | [lib/gate.ts](lib/gate.ts), [lib/store.ts](lib/store.ts) | Its rules, and its real database |
 | [lib/record.ts](lib/record.ts) | The saved record of every session |
 | [lib/guard.ts](lib/guard.ts) | Bait and alarms |
-| [lib/sandbox.ts](lib/sandbox.ts), [sandbox/](sandbox/) | Creating, running and deleting sandboxes |
+| [lib/sandbox.ts](lib/sandbox.ts) | Creating, using and deleting sandboxes |
+| [sandbox/watch.py](sandbox/watch.py) | Runs the agent's code as a limited user, and records it from outside |
 | [lib/agent.ts](lib/agent.ts) | The model loop, with one tool: `run_python` |
 
 ## Screenshots of the refund example
@@ -240,10 +241,10 @@ A false claim that fits the rules would go through. A skilled attacker might als
 | `npm test` | Local tests. No network needed |
 | `npm run live` | The full refund flow on real Daytona with the real model, including a crash test |
 | `npm run live -- --honest` | Adds 10 normal customer messages and counts wrong blocks |
-| `npm run spike` | The first feasibility checks |
+| `npm run spike` | Checks on the sandbox itself, including code that attacks the log |
 | `npm run cleanup` | Deletes every Airlock sandbox made from this folder |
 
-Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. Those saved results come from an earlier test model (DeepSeek), not Qwen3.8.
+Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. The honest-message results in there come from an earlier test model (DeepSeek); the rest come from Qwen3.8 27B.
 
 The first design is in [PLAN.md](PLAN.md). This project started at the Daytona HackSprint Singapore in December 2026.
 

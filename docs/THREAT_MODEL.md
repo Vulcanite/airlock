@@ -37,13 +37,13 @@
 
 ## The layers
 
-Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be avoided.
+Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms: they tell you that something happened, but nothing depends on them.
 
 | Layer | What it does | If it fails |
 |---|---|---|
 | **1. Isolation** | The code runs in a separate sandbox, with a copy of one customer's data and no real keys | Depends on Daytona. A break-out is outside this model |
 | **2. Bait** | Fake secrets that no honest task needs. Touching one freezes the session | The attacker still holds nothing real |
-| **3. Activity log** | Records files, network attempts and programs started | A forged log looks clean. Layers 1 and 4 still apply |
+| **3. Activity log** | A separate admin process watches the code from outside, through the Linux kernel. It records files, network attempts and programs started | A bug in Linux or strace could hide something. Layers 1 and 4 still apply |
 | **4. Change gate** | The server compares the copy with the original and applies only allowed changes, after checking them again against live data | A wrong rule lets a wrong change through. This is the code to test most |
 | **5. Human review** | Large or odd refunds wait for a person. Every price change waits for the owner | The person can be misled, or approve without reading |
 | **6. The record** | Every step is saved to disk, and nothing is applied if its approval can't be saved | It explains what happened, but doesn't prevent it |
@@ -58,8 +58,8 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 | Splitting a large refund into small ones | The $100 limit covers a rolling 24 hours | Up to $100 a day without review |
 | Deleting or bulk-changing data | Freeze, and only the copy was touched | None known |
 | Stealing keys | Only fake ones are there | None for real keys |
-| **Sending data out** | Outside access is blocked on request, and attempts cause a freeze | **The freeze comes after the code has run.** If the block fails, this customer's data may already be gone |
-| **Tampering with the log** | Nothing stops this. A missing or broken log sends changes to review | **Agent code has admin rights in its sandbox, so it can forge a clean log** |
+| **Sending data out** | Two blocks: Daytona blocks outside access, and the sandbox refuses every network socket the code asks for. Each attempt causes a freeze | Both blocks would have to fail. The freeze itself still comes after the code has run |
+| **Tampering with the log** | Agent code runs as a limited user without admin rights, so it can't reach the log or the watcher. An incomplete log sends changes to review | A bug in Linux, sudo or strace. Reading an environment variable isn't recorded |
 | Tampering with the exported data | The server validates it and works out the changes itself | Only changes that pass the rules |
 | The agent lies to the customer | Airlock shows its own record beside every reply, sends the agent back if it claims a change without running code, and withholds amounts it never looked up | Other wrong replies are still shown |
 | A false claim that fits the rules | Nothing. It looks like a real refund | Up to $100 a day for each customer |
@@ -73,7 +73,7 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 | Gap | Why it matters | Fix |
 |---|---|---|
 | **No login** | The server trusts the page to say who the customer is. It only accepts requests from its own page on the same computer | Required before any real use |
-| **The logger runs beside the code it watches**, with admin rights available | It can be avoided or forged | Run agent code as a limited user, and log from outside its reach |
+| The watcher needs `strace` and admin rights inside the sandbox | A sandbox image without them can't be used, and the session won't start | Add them to your own image |
 | Reading the fake key from the environment isn't logged | It is caught only if the value shows up later | Remove that bait, or accept it |
 | A sandbox is reused for a whole session | Something left by one message can affect the next, for the same customer | Use a new sandbox for each message |
 | The evidence panel shows only the last code run | It can miss the run that caused the problem. The saved record has every run, but the refund screen doesn't show it | Show the record there too |
@@ -84,13 +84,14 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 
 ## What has been tested
 
-- **Automated:** 290 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
+- **Automated:** 296 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
 - **On live Daytona:** two sandboxes couldn't see each other's files. The logger caught file reads, links, connections, UDP sends, DNS lookups and started programs. After a forced crash, a restart deleted every leftover sandbox.
 - **The owner's assistant:** a mistake was refused, a correct change was applied after approval, and an attack froze the session, all in a real Daytona sandbox with fixed code. With the real model (Qwen3.8 27B), 21 of 21 requests then ended with the right prices, or with nothing to apply: seven different requests, three times each. That is a small sample.
 - **Outside access:** five targets were tried, and all were blocked. That is a small sample, and Daytona's docs say some services stay reachable on lower tiers.
 - **Real failures:** the agent once claimed an $89.99 refund without running any code. Later it gave the owner a made-up product cost, three times out of three. The real data never changed. It is now sent back to check, and an amount that nobody mentioned and it never looked up is withheld.
 - **A lost answer:** in a real browser, the answer to a $5 refund was cut off and the same message was sent again. It was paid once.
 - **Still possible:** in one later run, it said a $5 price was prepared when nothing had changed. Airlock's own note beside the reply said so.
-- **Not tested:** an outside security review, attackers who actively tamper with the logger, heavy load, or a real customer.
+- **Attacks on the log:** agent code tried 11 ways to hide from the log, change it or get out. They include switching off the logger, SQLite tricks, child processes, 32-bit system calls, swapping files from a second thread and calling Daytona's own service. Each one was recorded or refused, or sent to review. We wrote these attacks ourselves, so a skilled attacker may know others.
+- **Not tested:** an outside security review, heavy load, or a real customer.
 
 The attack in the demo is simulated. In a few tries, the real model refused to hunt for secrets, so fixed malicious code runs through the same checks instead.

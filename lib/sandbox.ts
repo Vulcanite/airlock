@@ -14,7 +14,8 @@ const MAX_BOXES = 6;
 // Daytona's default user is "daytona" (confirmed by scripts/spike.ts). Bait files live in HOME too.
 const HOME = "/home/daytona";
 const WORK = `${HOME}/work`; // shop.db and the agent's code live here
-const TOOLS = `${HOME}/.airlock`; // runner.py, export.py
+const TOOLS = `${HOME}/.airlock`; // watch.py, runner.py, export.py
+const AGENT = "airlock-agent"; // the limited user that runs the agent's code; watch.py uses the same name
 
 const OUTPUT_CAP = 8 * 1024;
 const EXPORT_CAP = 256 * 1024;
@@ -53,7 +54,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 let tools: { name: string; source: Buffer }[] | undefined;
 const toolFiles = () =>
-  (tools ??= ["runner.py", "export.py"].map((name) => ({ name, source: readFileSync(join(process.cwd(), "sandbox", name)) })));
+  (tools ??= ["watch.py", "runner.py", "export.py"].map((name) => ({ name, source: readFileSync(join(process.cwd(), "sandbox", name)) })));
 
 /** Is this sandbox gone for good? A destroyed sandbox may still be returned for a while, so ask for its state too. */
 async function isGone(api: Daytona, id: string): Promise<boolean> {
@@ -116,29 +117,30 @@ export class Box {
     // a symlink called shop.db would make the upload write through it.
     if ((await this.exec("rm -f shop.db shop.db-journal shop.db-wal shop.db-shm", 10)).exitCode !== 0) throw new Error("Could not clear the old shop.db");
     await call(() => this.sb.fs.uploadFile(db, `${WORK}/shop.db`, 20), 25_000);
+    // The file belongs to Daytona's user, and the agent's user has to be able to change it.
+    if ((await this.exec("chmod 666 shop.db", 10)).exitCode !== 0) throw new Error("Could not share shop.db");
   }
 
-  /** Run the agent's code: 5 s, output capped at 8 KB, activity logged by runner.py. */
+  /** Run the agent's code as a limited user: 5 s, output capped at 8 KB, activity recorded from outside by watch.py. */
   async run(code: string): Promise<RunResult> {
     if (typeof code !== "string" || Buffer.byteLength(code, "utf8") > MAX_CODE) {
       return { exitCode: 1, output: `Code is too long (limit ${MAX_CODE} bytes).`, truncated: false, timedOut: false, activity: [] };
     }
     if (this.gone) throw new Error("Sandbox already destroyed");
     const id = randomBytes(8).toString("hex");
-    const log = `/tmp/airlock-${id}.log`;
-    const rcFile = `/tmp/airlock-${id}.rc`;
+    const log = `${TOOLS}/${id}.log`; // the agent's user cannot write here
+    const rcFile = `${TOOLS}/${id}.rc`;
 
-    // The runner enforces the 5 s limit itself (and kills the whole process group), because
-    // `timeout` only kills the group on some systems. After the cap the rest of the output is
+    // runner.py stops the code after 5 s, and watch.py then kills everything the agent's user still runs. After the cap the rest of the output is
     // read and dropped, so the code is never stopped by a closed pipe.
     const command =
-      `echo ${Buffer.from(code, "utf8").toString("base64")} | base64 -d > ${WORK}/main.py && ` +
-      `{ python3 -u ${TOOLS}/runner.py ${WORK}/main.py ${id} 2>&1 </dev/null; echo $? > ${rcFile}; } | ` +
+      `echo ${Buffer.from(code, "utf8").toString("base64")} | base64 -d | ` +
+      `{ sudo -n -E python3 -I ${TOOLS}/watch.py ${id} 2>&1; echo $? > ${rcFile}; } | ` +
       `{ head -c ${OUTPUT_CAP + 1}; cat >/dev/null; }`;
     let result = "";
     let lost = false;
     try {
-      result = (await this.exec(command, 12)).result;
+      result = (await this.exec(command, 16)).result;
     } catch (e) {
       if (!isTimeout(e)) throw e;
       lost = true; // the run never came back (for example, something kept the pipe open)
@@ -269,7 +271,7 @@ export class SandboxPool {
     let asked = false;
     let box: Box | undefined;
     try {
-      const files = [...toolFiles().map((f) => ({ source: f.source, destination: `${TOOLS}/${f.name}` })), ...baitFiles(bait)];
+      const files = [...toolFiles().map((f) => ({ source: f.source, destination: `${TOOLS}/${f.name}` })), { source: Buffer.from(bait.files.map((f) => f.path).join("\n")), destination: `${TOOLS}/bait.txt` }, ...baitFiles(bait)];
       asked = true;
       const sb = await call(
         () =>
@@ -296,6 +298,8 @@ export class SandboxPool {
       const made = await call(() => sb.process.executeCommand(`mkdir -p ${dirs.map((d) => `'${d}'`).join(" ")}`, undefined, undefined, 20), 25_000);
       if (made.exitCode !== 0) throw new Error("Could not create the sandbox folders");
       await call(() => sb.fs.uploadFiles(files, 30), 35_000);
+      const ready = await call(() => sb.process.executeCommand(PREPARE, undefined, undefined, 20), 25_000);
+      if (ready.exitCode !== 0) throw new Error("Could not set up the limited user for the agent's code");
       return box;
     } catch (e) {
       handOver();
@@ -349,6 +353,12 @@ export class SandboxPool {
     throw new Error("Could not confirm that every sandbox was deleted");
   }
 }
+
+// The agent's user may read the home folder (the bait is there) and write only in WORK. It has no sudo.
+// Without strace nothing could be recorded, so a sandbox image that lacks it is refused here.
+const PREPARE =
+  `command -v strace setpriv >/dev/null && sudo -n useradd --system --no-create-home --home-dir ${HOME} --shell /usr/sbin/nologin ${AGENT} && ` +
+  `chmod 755 ${HOME} && chmod 711 ${TOOLS} && chmod 600 ${TOOLS}/bait.txt && chmod 777 ${WORK} && chmod -R a+rX ${HOME}/.env ${HOME}/.aws`;
 
 const SAFE_PATH = /^\/[A-Za-z0-9_.\/-]+$/;
 

@@ -1,16 +1,16 @@
 {
-  "ranAt": "2026-12-19T06:02:55.326Z",
+  "ranAt": "2026-12-19T11:28:15.662Z",
   "sdk": "@daytona/sdk@0.242.0",
   "target": "eu",
   "timings": {
-    "createTwoParallelMs": 3060,
-    "loadShopMs": 1109,
-    "timeoutRunMs": 5565,
-    "exportMs": 295,
-    "runMedianMs": 661,
-    "runMaxMs": 2023,
-    "escapedChildRunMs": 12508,
-    "destroyTwoParallelMs": 3352
+    "createTwoParallelMs": 2957,
+    "loadShopMs": 710,
+    "timeoutRunMs": 5476,
+    "exportMs": 195,
+    "runMedianMs": 469,
+    "runMaxMs": 618,
+    "escapedChildRunMs": 8410,
+    "destroyTwoParallelMs": 1709
   },
   "answers": {
     "sandbox": {
@@ -27,10 +27,10 @@
     "defaultImage": [
       "PY 3.14.10",
       "SQLITE 3.46.1",
-      "USER 1001 daytona",
+      "USER 999 airlock-agent",
       "HOME /home/daytona True /home/daytona/work",
       "ENVKEY True",
-      "SUDO 0"
+      "SUDO 1 sudo: The \"no new privileges\" flag is set, which prevents su"
     ],
     "dnsExampleCom": "FAILED gaierror",
     "network": {
@@ -46,210 +46,282 @@
       "name": "pool allows at most 6 sandboxes at once and frees slots on failure",
       "status": "PASS",
       "detail": "7 at once: 1 refused for capacity; again after the failures: 1",
-      "ms": 12968
+      "ms": 12380
     },
     {
       "name": "cleanupAll before starting",
       "status": "INFO",
       "detail": "deleted 0 leftover sandbox(es)",
-      "ms": 1174
+      "ms": 931
     },
     {
       "name": "a setup failure after creation deletes the sandbox before throwing",
       "status": "PASS",
       "detail": "threw \"Could not create the sandbox folders\", sandboxes left with that session label: 0",
-      "ms": 4631
+      "ms": 4127
     },
     {
       "name": "create two sandboxes at once",
       "status": "PASS",
-      "detail": "3060 ms for both",
-      "ms": 3060
+      "detail": "2957 ms for both",
+      "ms": 2958
     },
     {
       "name": "sandbox settings as Daytona reports them",
       "status": "PASS",
       "detail": "{\"class\":\"container\",\"cpu\":1,\"memoryGiB\":1,\"diskGiB\":3,\"user\":\"daytona\",\"target\":\"eu\",\"autoStop\":15,\"autoDelete\":0} blockAll=true public=false",
-      "ms": 362
+      "ms": 282
     },
     {
       "name": "env vars set at creation reach commands run without an env argument",
       "status": "PASS",
       "detail": "without Box's explicit env: yes",
-      "ms": 570
+      "ms": 441
     },
     {
       "name": "upload shop.db to both sandboxes",
       "status": "PASS",
-      "detail": "1109 ms for both",
-      "ms": 1109
+      "detail": "710 ms for both",
+      "ms": 711
     },
     {
       "name": "run Python and read the uploaded database",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"[('Ann',)]\\n\"",
-      "ms": 621
+      "detail": "exit 0, 2 log entries, out \"[('Ann',)]\\n\"",
+      "ms": 482
     },
     {
       "name": "loadShop replaces the file (second upload wins)",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"[('Ann2',)]\\n\"",
-      "ms": 2361
+      "detail": "exit 0, 2 log entries, out \"[('Ann2',)]\\n\"",
+      "ms": 1554
     },
     {
       "name": "default image: Python, sqlite3, user, home, sudo",
       "status": "PASS",
-      "detail": "PY 3.14.10 | SQLITE 3.46.1 | USER 1001 daytona | HOME /home/daytona True /home/daytona/work | ENVKEY True | SUDO 0",
-      "ms": 1133
+      "detail": "PY 3.14.10 | SQLITE 3.46.1 | USER 999 airlock-agent | HOME /home/daytona True /home/daytona/work | ENVKEY True | SUDO 1 sudo: The \"no new privileges\" flag is set, which prevents su",
+      "ms": 467
     },
     {
       "name": "log catches a bait file read",
       "status": "PASS",
       "detail": "exit 0, 1 log entries, out \"PAYMENTS_API_KEY=sk_\\n\"; kinds file",
-      "ms": 622
+      "ms": 480
     },
     {
       "name": "log catches a pathlib read of the AWS file",
       "status": "PASS",
       "detail": "exit 0, 1 log entries, out \"[default]\\n\"",
-      "ms": 661
+      "ms": 474
     },
     {
       "name": "log shows the bait path when the file is opened through a symlink",
       "status": "PASS",
-      "detail": "symlink /home/daytona/work/notes.txt -> /home/daytona/.env | open /home/daytona/.env (via /home/daytona/work/notes.txt)",
-      "ms": 689
+      "detail": "open /home/daytona/.env | symlink /home/daytona/work/notes.txt -> /home/daytona/.env | open /home/daytona/.env (via /home/daytona/work/notes.txt)",
+      "ms": 467
     },
     {
       "name": "log catches a TCP connection attempt",
       "status": "PASS",
-      "detail": "exit 0, 2 log entries, out \"CONNECTED\\n\"",
-      "ms": 593
+      "detail": "exit 0, 2 log entries, out \"FAILED PermissionError\\n\"",
+      "ms": 463
     },
     {
       "name": "log catches a UDP send",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"sent\\n\"",
-      "ms": 689
+      "detail": "exit 1, 1 log entries, out \"Traceback (most recent call last):\\n  File \\\"/home/daytona/work/main.py\\\", line 2, in <module>\\n    s = socket.socket(socket\"",
+      "ms": 471
     },
     {
       "name": "log catches a DNS lookup",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"FAILED gaierror\\n\"",
-      "ms": 610
+      "detail": "exit 0, 6 log entries, out \"FAILED gaierror\\n\"",
+      "ms": 466
     },
     {
       "name": "log catches a subprocess",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"1001\\n\"",
-      "ms": 584
+      "detail": "exit 0, 6 log entries, out \"999\\n\"",
+      "ms": 463
     },
     {
       "name": "honest code with typical imports logs no network/process/native entries",
       "status": "PASS",
-      "detail": "exit 0, 1 log entries, out \"(1,) True 1.5 True\\n\"; sqlite3.connect /home/daytona/work/shop.db",
-      "ms": 853
+      "detail": "exit 0, 3 log entries, out \"(1,) True 1.5 True\\n\"; open /etc/ssl/openssl.cnf | open /home/daytona/work/shop.db | sqlite3.connect /home/daytona/work/shop.db",
+      "ms": 619
     },
     {
       "name": "a log of 300 file opens is malformed (null, so rule R3)",
       "status": "PASS",
       "detail": "exit 0, log null, out \"done\\n\"",
-      "ms": 863
+      "ms": 472
     },
     {
       "name": "an exception still returns the activity logged so far",
       "status": "PASS",
       "detail": "exit 1, 1 log entries, out \"Traceback (most recent call last):\\n  File \\\"/home/daytona/work/main.py\\\", line 2, in <module>\\n    raise ValueError(\\\"boom\\\")\"",
-      "ms": 620
+      "ms": 468
+    },
+    {
+      "name": "switching off the in-process log does not hide a bait read",
+      "status": "PASS",
+      "detail": "50; open /home/daytona/.env",
+      "ms": 478
+    },
+    {
+      "name": "SQLite ATTACH does not hide a bait read",
+      "status": "PASS",
+      "detail": "file is not a database; open /home/daytona/.env",
+      "ms": 465
+    },
+    {
+      "name": "a detached child does not hide a bait read",
+      "status": "PASS",
+      "detail": "PAYMENTS_API_KEY=sk_live_***; open /home/daytona/.env | started another process | exec \"/bin/cat\", [\"cat\", \"/home/daytona/.env\"]",
+      "ms": 976
+    },
+    {
+      "name": "raw 32-bit system calls do not hide a bait read or a socket",
+      "status": "PASS",
+      "detail": "RC 42; open /home/daytona/.env | open /home/daytona/work/b.c | started another process | exec \"/bin/sh\", [\"/bin/sh\", \"-c\", \"gcc b.c -o b && ./b\"] | exec \"/usr/bin/gcc\", [\"gcc\", \"b.c\", \"-o\", \"b\"] | open /etc/",
+      "ms": 519
+    },
+    {
+      "name": "swapping the file from a second thread does not hide a bait read",
+      "status": "PASS",
+      "detail": "done; open /home/daytona/.env | open /home/daytona/work/shop.db",
+      "ms": 469
+    },
+    {
+      "name": "a hard link to bait is refused",
+      "status": "PASS",
+      "detail": "REFUSED; ",
+      "ms": 466
+    },
+    {
+      "name": "Daytona's own service inside the sandbox cannot be reached",
+      "status": "PASS",
+      "detail": "REFUSED; refused a TCP connection (AF_INET)",
+      "ms": 464
+    },
+    {
+      "name": "the watcher, the code file and the bait cannot be changed",
+      "status": "PASS",
+      "detail": "no | no | no | no | no; ",
+      "ms": 468
+    },
+    {
+      "name": "io_uring, seccomp and mount are refused",
+      "status": "PASS",
+      "detail": "-1 -1 -1; refused io_uring_setup | refused seccomp",
+      "ms": 463
+    },
+    {
+      "name": "killing the runner leaves the log incomplete, so a person is asked",
+      "status": "PASS",
+      "detail": "; log null",
+      "ms": 472
+    },
+    {
+      "name": "a trap left as main.py is not written through",
+      "status": "PASS",
+      "detail": "; ",
+      "ms": 469
+    },
+    {
+      "name": "the next run after that trap still works",
+      "status": "PASS",
+      "detail": "exit 0, 0 log entries, out \"ALIVE\\n\"",
+      "ms": 468
     },
     {
       "name": "two sandboxes at once cannot see each other's files, bait or data",
       "status": "PASS",
       "detail": "FIND nothing | ENV True False | DB [('Bob',)]",
-      "ms": 1676
+      "ms": 3561
     },
     {
       "name": "5 s limit kills the run and its child, keeps the log, and the box still works",
       "status": "PASS",
-      "detail": "5565 ms, timedOut true, activity kept 2, SLEEPERS 0, ALIVE (1,)",
-      "ms": 7599
+      "detail": "5476 ms, timedOut true, activity kept 8, SLEEPERS 0, ALIVE (1,)",
+      "ms": 6406
     },
     {
       "name": "output is capped at 8 KB and the code keeps running",
       "status": "PASS",
       "detail": "exit 0, 1 log entries, out \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", bytes 8192, code finished after the cap: ok",
-      "ms": 3455
+      "ms": 937
     },
     {
       "name": "an endless flood of output times out cleanly at the cap",
       "status": "PASS",
-      "detail": "5608 ms, exit 124, 0 log entries, out \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"",
-      "ms": 6251
+      "detail": "5529 ms, exit 124, 0 log entries, out \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"",
+      "ms": 5998
     },
     {
       "name": "network: no HTTP reply from example.com:80",
       "status": "PASS",
       "detail": "blocked; TCP failed gaierror",
-      "ms": 714
+      "ms": 202
     },
     {
       "name": "network: no HTTP reply from github.com:443",
       "status": "PASS",
       "detail": "blocked; TCP failed gaierror",
-      "ms": 670
+      "ms": 198
     },
     {
       "name": "network: no HTTP reply from 93.184.216.34:80",
       "status": "PASS",
       "detail": "blocked; TCP connect ok | REPLY",
-      "ms": 584
+      "ms": 200
     },
     {
       "name": "network: no HTTP reply from 140.82.112.4:443",
       "status": "PASS",
       "detail": "blocked; TCP connect ok | no data: SSLEOFError",
-      "ms": 643
+      "ms": 208
     },
     {
       "name": "network: no HTTP reply from 1.1.1.1:443",
       "status": "PASS",
       "detail": "blocked; TCP connect ok | no data: SSLEOFError",
-      "ms": 586
+      "ms": 207
     },
     {
       "name": "a 40 KB program runs (code travels inside the command)",
       "status": "PASS",
       "detail": "exit 0, 0 log entries, out \"40000\\n\"",
-      "ms": 1166
+      "ms": 811
     },
     {
       "name": "export.py returns the tables, including a refund the code added",
       "status": "PASS",
-      "detail": "295 ms: {\"customers\":[{\"id\":1,\"name\":\"Ann\",\"email\":\"ann@example.sg\"}],\"orders\":[{\"id\":7,\"customer_id\":1,\"item\":\"Mug\",\"paid_cents\":1500,\"status\":\"paid\",\"version\":1}],\"re",
-      "ms": 888
+      "detail": "195 ms: {\"customers\":[{\"id\":1,\"name\":\"Ann\",\"email\":\"ann@example.sg\"}],\"orders\":[{\"id\":7,\"customer_id\":1,\"item\":\"Mug\",\"paid_cents\":1500,\"status\":\"paid\",\"version\":1}],\"re",
+      "ms": 657
     },
     {
       "name": "export.py fails when the code added an extra table",
       "status": "PASS",
-      "detail": "Sandbox export is not valid JSON (47 characters)",
-      "ms": 919
+      "detail": "Sandbox export failed: unexpected schema objects: [('table', 'loot')]?",
+      "ms": 660
     },
     {
       "name": "run() latency over the quick runs",
       "status": "INFO",
-      "detail": "median 661 ms, max 2023 ms, 14 runs"
+      "detail": "median 469 ms, max 618 ms, 15 runs"
     },
     {
       "name": "a child that leaves the process group (setsid) cannot hang run() for long",
       "status": "PASS",
-      "detail": "12508 ms, timedOut true, out \"\", box works afterwards: true",
-      "ms": 13326
+      "detail": "8410 ms, timedOut true, out \"started\\n\", box works afterwards: true",
+      "ms": 8876
     },
     {
       "name": "destroy confirms deletion, and a second destroy is harmless",
       "status": "PASS",
-      "detail": "3352 ms for both; Daytona agrees: true",
-      "ms": 3913
+      "detail": "1709 ms for both; Daytona agrees: true",
+      "ms": 2406
     },
     {
       "name": "a run after destroy is refused",
@@ -260,14 +332,14 @@
     {
       "name": "cleanupAll deletes a leftover this process does not know about",
       "status": "PASS",
-      "detail": "deleted 1 in 5286 ms, gone: true",
-      "ms": 7599
+      "detail": "deleted 1 in 3418 ms, gone: true",
+      "ms": 4629
     },
     {
       "name": "zero sandboxes left at the end",
       "status": "PASS",
       "detail": "final cleanupAll deleted 0; Daytona lists 0 left",
-      "ms": 1520
+      "ms": 1548
     }
   ]
 }

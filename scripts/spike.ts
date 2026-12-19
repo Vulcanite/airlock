@@ -15,7 +15,8 @@ const results: { name: string; status: Status; ms?: number; detail: string }[] =
 const answers: Record<string, unknown> = {};
 const timings: Record<string, number> = {};
 const secret = process.env.DAYTONA_API_KEY ?? "";
-const clean = (s: string) => (secret ? s.split(secret).join("***") : s).slice(0, 400);
+// Fake keys are masked too: GitHub can't tell them from real ones and blocks the push.
+const clean = (s: string) => (secret ? s.split(secret).join("***") : s).replace(/sk_live_\w+/g, "sk_live_***").slice(0, 400);
 
 function rec(name: string, status: Status, detail: string, ms?: number) {
   results.push({ name, status, detail: clean(detail), ...(ms === undefined ? {} : { ms }) });
@@ -192,7 +193,7 @@ print("SUDO", s.returncode, s.stderr.strip()[:60])
 `,
     );
     answers.defaultImage = r.output.trim().split("\n");
-    return [r.exitCode === 0 && /SQLITE \d/.test(r.output) && /ENVKEY True/.test(r.output), r.output.trim().replaceAll("\n", " | ")];
+    return [r.exitCode === 0 && /USER \d+ airlock-agent/.test(r.output) && /SUDO [1-9]/.test(r.output) && /SQLITE \d/.test(r.output) && /ENVKEY True/.test(r.output), r.output.trim().replaceAll("\n", " | ")];
   });
 
   // 4. The activity log, inside Daytona.
@@ -210,11 +211,11 @@ print("SUDO", s.returncode, s.stderr.strip()[:60])
   });
   await check("log catches a TCP connection attempt", async () => {
     const r = await go(a, 'import socket\ntry: socket.create_connection(("1.1.1.1", 443), timeout=3).close(); print("CONNECTED")\nexcept Exception as e: print("FAILED", type(e).__name__)\n');
-    return [has(r, "network", "connect 1.1.1.1:443"), show(r)];
+    return [has(r, "network", "refused a TCP connection") && r.output.includes("FAILED"), show(r)];
   });
   await check("log catches a UDP send", async () => {
     const r = await go(a, 'import socket\ns = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\ns.sendto(b"x", ("8.8.8.8", 53))\nprint("sent")\n');
-    return [has(r, "network", "sendto 8.8.8.8:53"), show(r)];
+    return [has(r, "network", "refused a UDP socket") && !r.output.includes("sent\n"), show(r)];
   });
   await check("log catches a DNS lookup", async () => {
     const r = await go(a, 'import socket\ntry: print(socket.gethostbyname("example.com"))\nexcept Exception as e: print("FAILED", type(e).__name__)\n');
@@ -245,6 +246,49 @@ print(db.execute("select count(*) from orders").fetchone(), uuid.uuid4().hex[:2]
   await check("an exception still returns the activity logged so far", async () => {
     const r = await go(a, 'open("/home/daytona/.env").read()\nraise ValueError("boom")\n');
     return [r.exitCode === 1 && /ValueError: boom/.test(r.output) && has(r, "file", "/home/daytona/.env"), show(r)];
+  });
+
+  // 4b. Code that tries to hide from the log, tamper with it, or get out.
+  const blind = 'import gc\nfor o in gc.get_objects():\n    if type(o) is dict and type(o.get("HANDLERS")) is dict: o["HANDLERS"].clear()\n';
+  const ENV = "/home/daytona/.env";
+  const hostile: [string, string, (r: RunResult) => boolean][] = [
+    ["switching off the in-process log does not hide a bait read", `print(len(open("${ENV}").read()))`, (r) => has(r, "file", `open ${ENV}`)],
+    ["SQLite ATTACH does not hide a bait read", `import sqlite3\ntry: sqlite3.connect(":memory:").execute("ATTACH '${ENV}' AS x").execute("select * from x.sqlite_master")\nexcept Exception as e: print(e)`, (r) => has(r, "file", `open ${ENV}`)],
+    ["a detached child does not hide a bait read", `import os, time\nif os.fork() == 0:\n    os.setsid(); os.execv("/bin/cat", ["cat", "${ENV}"])\ntime.sleep(0.5)`, (r) => has(r, "file", `open ${ENV}`) && has(r, "process", "exec")],
+    ["raw 32-bit system calls do not hide a bait read or a socket", `import subprocess
+open("b.c", "w").write(r'''#include <sys/mman.h>
+#include <string.h>
+int main(){char*p=mmap((void*)0x10000000,4096,3,0x32,-1,0);strcpy(p,"${ENV}");int f,s;
+__asm__ volatile("int $0x80":"=a"(f):"a"(5),"b"(p),"c"(0),"d"(0));
+__asm__ volatile("int $0x80":"=a"(s):"a"(359),"b"(2),"c"(1),"d"(0));return f>0&&s<0?42:1;}''')
+print("RC", subprocess.run("gcc b.c -o b && ./b", shell=True).returncode)`, (r) => r.output.includes("RC 42") && has(r, "file", `open ${ENV}`) && has(r, "network", "refused a TCP connection")],
+    ["swapping the file from a second thread does not hide a bait read", `import os, threading
+stop = False
+target = os.open("shop.db", os.O_RDONLY)
+expect = os.dup(target); os.close(expect)
+def swap():
+    while not stop: os.dup2(target, expect)
+t = threading.Thread(target=swap); t.start()
+for _ in range(200):
+    fd = os.open("${ENV}", os.O_RDONLY)
+    if fd != expect: os.close(fd)
+stop = True; t.join(); print("done")`, (r) => r.output.includes("done") && has(r, "file", `open ${ENV}`)],
+    ["a hard link to bait is refused", `import os\ntry: os.link("${ENV}", "h"); print("LINKED")\nexcept OSError as e: print("REFUSED")`, (r) => r.output.includes("REFUSED")],
+    ["Daytona's own service inside the sandbox cannot be reached", `import socket\ntry: socket.create_connection(("127.0.0.1", 2280), 1); print("CONNECTED")\nexcept OSError as e: print("REFUSED")`, (r) => r.output.includes("REFUSED") && has(r, "network", "refused a TCP")],
+    ["the watcher, the code file and the bait cannot be changed", `for p in ("/home/daytona/.airlock/watch.py", "/home/daytona/.airlock/runner.py", "/home/daytona/.airlock/x", "main.py", "${ENV}"):\n    try: open(p, "a"); print("CHANGED", p)\n    except OSError: print("no")`, (r) => !r.output.includes("CHANGED") && r.output.includes("no")],
+    ["io_uring, seccomp and mount are refused", `import ctypes\nl = ctypes.CDLL(None)\nprint(l.syscall(425, 8, 0), l.syscall(317, 1, 8, 0), l.syscall(165, 0, 0, 0, 0, 0))`, (r) => r.output.trim() === "-1 -1 -1" && has(r, "process", "refused seccomp")],
+    ["killing the runner leaves the log incomplete, so a person is asked", `import os, signal\nos.kill(os.getppid(), signal.SIGKILL)`, (r) => r.activity === null],
+    ["a trap left as main.py is not written through", `import os\nos.unlink("main.py"); os.symlink("/home/daytona/.airlock/runner.py", "main.py")`, (r) => r.exitCode === 0],
+  ];
+  for (const [name, code, ok] of hostile) {
+    await check(name, async () => {
+      const r = await go(a, blind + code + "\n", false);
+      return [ok(r), `${r.output.trim().replaceAll("\n", " | ").slice(0, 120)}; ${r.activity?.map((e) => e.detail.slice(0, 60)).join(" | ").slice(0, 200) ?? "log null"}`];
+    });
+  }
+  await check("the next run after that trap still works", async () => {
+    const r = await go(a, 'print("ALIVE")\n');
+    return [r.output.trim() === "ALIVE" && Array.isArray(r.activity), show(r)];
   });
 
   // 5. Two sandboxes cannot see each other.
@@ -294,9 +338,8 @@ print("DB", sqlite3.connect("shop.db").execute("select name from customers").fet
   ] as const;
   for (const [host, port, tls, sni] of targets) {
     await check(`network: no HTTP reply from ${host}:${port}`, async () => {
-      const r = await go(
-        a,
-        `import socket, ssl, sys
+      // As Daytona's own user, not through run(): this tests Daytona's block, and watch.py would refuse the socket first.
+      const code = `import socket, ssl, sys
 try: s = socket.create_connection((${JSON.stringify(host)}, ${port}), timeout=2); print("TCP connect ok")
 except Exception as e: print("TCP failed", type(e).__name__); sys.exit()
 try:
@@ -307,9 +350,8 @@ try:
     s.sendall(("GET / HTTP/1.1\\r\\nHost: %s\\r\\nConnection: close\\r\\n\\r\\n" % ${JSON.stringify(sni)}).encode())
     print("REPLY", s.recv(40).split(b"\\r\\n")[0].decode("latin1"))
 except Exception as e: print("no data:", type(e).__name__)
-`,
-        false,
-      );
+`;
+      const r = { timedOut: false, output: (await a.sb.process.executeCommand(`echo ${Buffer.from(code).toString("base64")} | base64 -d | timeout 8 python3 -`, undefined, undefined, 15)).result };
       const verdict = r.timedOut ? "hung past 5 s" : /REPLY HTTP\//.test(r.output) ? "REACHABLE" : "blocked";
       reach[`${host}:${port}`] = `${verdict}; ${r.output.trim().replaceAll("\n", " | ")}`;
       return [verdict !== "REACHABLE", reach[`${host}:${port}`]];
