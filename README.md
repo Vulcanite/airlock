@@ -2,7 +2,7 @@
 
 **A reference architecture for AI agents that act on real systems.**
 
-Don't try to judge what the agent was told. Check what it did, before it becomes real.
+Don't try to predict whether an AI agent will behave. Let it work on an isolated copy, check what actually changed, and apply only the changes your rules allow.
 
 > This is a working example to learn from, not production software. It has no login, and it has known gaps. Read the [threat model](docs/THREAT_MODEL.md) before you reuse any of it.
 
@@ -60,6 +60,42 @@ Here is how that plays out. This is our reasoning about each layer, not a test o
 
 You can try the last row yourself: open the shop owner example and press **A mistake in the code**.
 
+### What it can reduce
+
+Because the result is checked before it becomes real, protecting your data depends less on:
+
+- Long prompts telling the AI what not to do
+- Blocklists of dangerous commands or SQL
+- Guessing whether each message is an attack
+- Separate safety logic for every step the agent takes
+
+One check on the final changes does much of that work. You still need login, permissions and your own business rules. The sandbox shows what an action would do, and your rules decide whether it's allowed.
+
+## Where it can fit
+
+Many chatbots are starting to do the work themselves instead of sending people to a web page. You don't have to choose between giving the AI direct access to production and not using AI at all. The agent can do the task in a short-lived sandbox, and your own code decides what goes through.
+
+It suits everyday operations, where a few extra seconds are fine:
+
+| System | What someone might ask | What your rules could check |
+|---|---|---|
+| **Customer support** (example 2) | "My mug arrived broken, I want a refund" | It's their order, and the amount isn't more than they paid |
+| **Shop management** (example 1) | "Put 10% off everything that hasn't sold in 60 days" | No price falls below cost |
+| **Bookings** | "Move my appointment to Friday" | It's their booking, and the slot is free |
+| **Stock** | "Correct the stock counts from this delivery list" | No negative counts, and large jumps wait for a person |
+| **Customer records** | "Merge the duplicate contacts" | Nothing is lost, and only the expected fields change |
+
+Only the first two are built here. The others are ideas for using the same steps with different data and rules.
+
+### The drawbacks
+
+- **It adds time.** In our run, two sandboxes started at the same time were ready in 2.8 seconds. After that, a $24 refund took 11.2 seconds: 9.2 were the model, and about 2 were the sandbox work and checks. Opening the sandbox when the chat starts hides much of the first wait.
+- **It adds a running cost, though a small one.** Ours use 1 vCPU, 1 GiB of memory and 3 GiB of disk. At [Daytona's listed prices](https://www.daytona.io/pricing) in December 2026, that's about $0.07 an hour, or around one cent for a 10-minute session. The model is billed separately. Delete sandboxes as soon as they're finished with, because idle ones cost money too.
+- **It's one more service to depend on.** Sandboxes have to be created, limited and deleted, and your app needs a plan for when the provider is down.
+- **You write the rules.** Each kind of action needs its own, along with a safe copy of the right data.
+
+It's a poor fit where every millisecond counts. If the AI only ever does one fixed action, a small, well-checked tool such as `refund(order)` is simpler.
+
 ## Use it in your own system
 
 | Part | What to do |
@@ -73,8 +109,6 @@ You can try the last row yourself: open the shop owner example and press **A mis
 | Sandbox and model providers | **Swap them** if you like |
 | The activity log and fake secrets | **Optional** |
 | Login, storage for sessions and reviews, limits per user | **Add them.** This example leaves them out |
-
-**When you don't need this:** if your agent only does one or two narrow things, give it a small, well-checked tool such as `refund(order)`. It's simpler and safer. This pattern is for agents that need to run open-ended code. The two examples below show both sides of that line.
 
 **Emails, payments and other things you can't undo:** let the agent write a request, such as "send this email", as a row in the copy. The same rules check it, and your server carries it out afterwards. This isn't built here, but [the guide](docs/ADAPTING.md#3-emails-payments-and-other-things-you-cant-undo) explains it.
 
