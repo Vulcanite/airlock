@@ -128,6 +128,12 @@ describe("the summary of a change", () => {
   test("mixed changes show the range and the average", () => {
     assert.deepEqual(summarise(change([1800, 4000, 2600]), all).slice(0, 2), ["2 of 3 products: 1 down, 1 up.", "Changes run from −10% to +30%, +10% on average."]);
   });
+  test("tiny moves in both directions are not called 0%", () => {
+    assert.equal(summarise(change([1996, 4008, 2000]), all)[1], "Changes run from −0.2% to +0.2%, 0% on average.");
+  });
+  test("a price exactly at cost says so", () => {
+    assert.equal(summarise(change([900, 4000, 2000]), all)[3], "Closest to cost: Mug, sold exactly at cost.");
+  });
   test("nothing to summarise", () => assert.deepEqual(summarise([], all), []));
 });
 

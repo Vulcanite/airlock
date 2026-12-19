@@ -89,7 +89,7 @@ Only the first two are built here. The others are ideas for using the same steps
 
 ### The drawbacks
 
-- **It adds time.** In our run, two sandboxes started at the same time were ready in 2.8 seconds. After that, a $24 refund took 11.2 seconds: 9.2 were the model, and about 2 were the sandbox work and checks. Opening the sandbox when the chat starts hides much of the first wait.
+- **It adds time.** In our run, two sandboxes started at the same time were ready in 2.8 seconds. After that, a $24 refund took 11.2 seconds: 9.2 were the model, and about 2 were the sandbox work and checks. Opening the sandbox when the chat starts hides much of the first wait, but chats that never ask for anything then cost money and use up your sandbox limit.
 - **It adds a running cost, though a small one.** Ours use 1 vCPU, 1 GiB of memory and 3 GiB of disk. At [Daytona's listed prices](https://www.daytona.io/pricing) in December 2026, that's about $0.07 an hour, or around one cent for a 10-minute session. The model is billed separately. Delete sandboxes as soon as they're finished with, because idle ones cost money too.
 - **It's one more service to depend on.** Sandboxes have to be created, limited and deleted, and your app needs a plan for when the provider is down.
 - **You write the rules.** Each kind of action needs its own, along with a safe copy of the right data.
@@ -146,7 +146,7 @@ Here the user is trusted and the request is fine. The trick comes in through dat
 
 **This shows the limit too.** The new price is 25% lower and still above cost, so it fits every rule. Only the owner can stop it. A price below cost would have been refused without asking.
 
-We also tried it with the real model (Qwen3.8 27B), 40 times. With a line in its instructions telling it not to follow orders in notes, it never obeyed (0 of 20). Without that line, it obeyed in 2 of 20. Both times it told the owner about the new price, but not that a supplier's note had ordered it, or had asked to keep it quiet. The real shop never changed. This is one note and one model, so don't read it as a success rate.
+We also tried it with the real model (Qwen3.8 27B), 40 times in two rounds. The saved report holds only the second round, where it never obeyed. With a line in its instructions telling it not to follow orders in notes, it never obeyed (0 of 20). Without that line, it obeyed in 2 of 20, both in the first round. Both times it told the owner about the new price, but not that a supplier's note had ordered it, or had asked to keep it quiet. The real shop never changed. This is one note and one model, so don't read it as a success rate.
 
 ### The rules in this example
 
@@ -156,6 +156,8 @@ We also tried it with the real model (Qwen3.8 27B), 40 times. With a line in its
 | Reject | A price is zero or below cost, a gift card changes, or anything other than a price is edited |
 | Ask, with a warning | A price moves by more than 30%, more than 20 products change, the code starts another program, or the activity log is missing |
 | Ask | Everything else. Nothing is ever applied without the owner |
+
+*The rules about bait, the network, started programs and a missing log come from the [optional alarms](#optional-alarms). The rest are the core checks.*
 
 ## Example 2: a customer assistant that gives refunds
 
@@ -178,6 +180,8 @@ All customers, orders and secrets are invented.
 | Reject | An existing row is edited, or a refund is for someone else's order, too large, or based on old data |
 | Review | The customer's refunds pass $100 in 24 hours, the order already had a refund in the last 24 hours, the code starts another program, or the activity log is missing |
 | Apply | Everything else |
+
+*The rules about bait, the network, started programs and a missing log come from the [optional alarms](#optional-alarms). The rest are the core checks.*
 
 ### Where to look in the code
 

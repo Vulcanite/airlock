@@ -79,14 +79,18 @@ export function refusePrice(c: PriceChange, live: Product | undefined): string |
   return null;
 }
 
-const signed = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%`;
+/** Whole percents, but small moves keep a digit: "0%" beside "1 down" would look like a mistake. */
+const signed = (p: number) => {
+  const size = Math.abs(p) < 0.005 ? 0 : Math.abs(p) < 1 ? Number(Math.abs(p).toPrecision(1)) : Math.round(Math.abs(p));
+  return `${size === 0 ? "" : p > 0 ? "+" : "−"}${size}%`;
+};
 
 /** A long list hides mistakes, so the owner also gets the shape of the whole change: 25% off is easy to see here when they asked for 10%. */
 export function summarise(changes: PriceChange[], live: Product[]): string[] {
   if (!changes.length) return [];
   const byId = new Map(live.map((p) => [p.id, p]));
   const moves = changes.map((c) => ((c.to - c.from) / c.from) * 100);
-  const [low, high, average] = [Math.min(...moves), Math.max(...moves), moves.reduce((a, b) => a + b, 0) / moves.length].map(Math.round);
+  const [low, high, average] = [Math.min(...moves), Math.max(...moves), moves.reduce((a, b) => a + b, 0) / moves.length].map(signed);
   const down = moves.filter((m) => m < 0).length;
   const categories = new Map<string, number>();
   for (const c of changes) {
@@ -97,9 +101,9 @@ export function summarise(changes: PriceChange[], live: Product[]): string[] {
   const tightest = changes.reduce((a, b) => (room(b) < room(a) ? b : a));
   return [
     `${changes.length} of ${live.length} products: ${down} down, ${changes.length - down} up.`,
-    low === high ? `${changes.length === 1 ? "The" : "Every"} change is about ${signed(low)}.` : `Changes run from ${signed(low)} to ${signed(high)}, ${signed(average)} on average.`,
+    low === high ? `${changes.length === 1 ? "The" : "Every"} change is about ${low}.` : `Changes run from ${low} to ${high}, ${average} on average.`,
     `By category: ${[...categories].map(([k, n]) => `${k} ${n}`).join(", ")}.`,
-    `Closest to cost: ${tightest.name}, ${money(room(tightest))} above it.`,
+    `Closest to cost: ${tightest.name}, ${room(tightest) === 0 ? "sold exactly at cost" : `${money(room(tightest))} above it`}.`,
   ];
 }
 

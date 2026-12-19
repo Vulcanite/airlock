@@ -48,6 +48,7 @@ This is the well-known "transactional outbox" pattern, with the checks placed in
 | Give every outbox row its own ID, and pass it to the payment or email service if it accepts one | The worker may try twice, and nobody should be paid twice |
 | Let the agent choose a template and an order, not the address or the wording | Fixed rules can't judge free text. If the text must be free, a person should read it |
 | Let the server look up the amount and the recipient | The agent shouldn't be able to send money or data to a new place |
+| Check the outside system too, just before acting | Your database may be behind. For example, someone may have already refunded the payment in the payment provider's own dashboard |
 | Decide what happens when the second step fails | The row is already changed. You may need to retry, reverse it or tell a person |
 | Teach the agent to say "requested", not "sent" | It finishes before the real action happens |
 

@@ -85,7 +85,7 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are **optional alarms**: 
 
 ## What has been tested
 
-- **Automated:** 302 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
+- **Automated:** 304 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
 - **On live Daytona:** two sandboxes couldn't see each other's files. The logger caught file reads, links, connections, UDP sends, DNS lookups and started programs. After a forced crash, a restart deleted every leftover sandbox.
 - **The owner's assistant:** a mistake was refused, a correct change was applied after approval, and an attack froze the session, all in a real Daytona sandbox with fixed code. With the real model (Qwen3.8 27B), 21 of 21 requests then ended with the right prices, or with nothing to apply: seven different requests, three times each. That is a small sample.
 - **A poisoned supplier note:** with the real model, 40 tries in two rounds. It never obeyed when its instructions warned it (0 of 20), and obeyed 2 of 20 times without the warning, both in the first round. Both times the reply gave the new price, but left out that a supplier's note had ordered it and had asked to keep it quiet. The real shop never changed. The saved report, `reports/poisoned-note.json`, holds only the second round, where it never obeyed. This is one note and one model.
