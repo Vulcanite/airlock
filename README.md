@@ -125,8 +125,8 @@ That job has no password, so keep its address private. Run only one copy of Airl
 
 ## FAQ
 
-**Isn't this just a guardrail?**
-Airlock includes guardrails, but it doesn't depend on them catching everything. A guardrail tries to spot bad behaviour, and if it misses, the agent is already touching your real system. In Airlock the agent only ever touches a copy, and only changes that pass fixed rules reach the real database. If your agent needs just one narrow action, a single well-checked tool is simpler. Airlock is for agents that need to run open-ended code.
+**Isn't this more like a guardrail? Why do you need Daytona?**
+Airlock does use guardrails, but a guardrail only tries to spot bad behaviour. If it misses, the agent is already touching your real system. Daytona gives the agent a separate place to work, with a copy of one customer's data and no real keys. So if a check misses something, the real database is still out of reach, and only changes that pass fixed rules are applied to it. If your agent needs just one narrow action, a single well-checked tool is simpler. Airlock is for agents that need to run open-ended code.
 
 **Why not just use database permissions or a transaction?**
 Use them too. They protect the database, but they don't stop code from reading files, stealing keys or using the network. Airlock runs that code in a separate sandbox that holds no real keys.
