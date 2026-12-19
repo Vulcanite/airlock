@@ -1,0 +1,34 @@
+{
+  "name": "airlock",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "spike": "tsx --env-file=.env.local scripts/spike.ts",
+    "live": "tsx --env-file=.env.local scripts/live.ts",
+    "cleanup": "tsx --env-file=.env.local scripts/cleanup.ts"
+  },
+  "dependencies": {
+    "@daytona/sdk": "0.242.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "next": "^16.5.3",
+    "openai": "^7.79.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

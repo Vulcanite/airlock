@@ -1,0 +1,124 @@
+# Airlock
+
+**Let an AI agent act for your customers without letting it near your real system.**
+
+Airlock gives each customer's AI agent a disposable copy of the system to work in. When the agent is done, Airlock compares the copy with the original and applies only the changes that pass fixed rules. If the agent touches a fake secret or tries to use the network, the session freezes and its sandbox is deleted.
+
+Built for the Daytona HackSprint Singapore. All customers, orders and secrets in the demo are invented.
+
+## The problem
+
+Companies are giving AI assistants the power to run code and change data. One bad prompt, or one hidden instruction in a file, can make an assistant leak secrets or damage records. A firewall sees the web request, but not what the agent does next.
+
+**Who it is for:** teams adding an AI assistant that takes actions for customers, such as refunds, bookings or account changes.
+
+**The example here:** a shop's support assistant that handles refunds.
+
+| The customer or agent does this | Airlock does this |
+|---|---|
+| Asks for a fair $24 refund | Checks it, then applies it to the real database |
+| Asks for a $150 refund | Holds it until a person approves |
+| Tries to refund someone else's order | Rejects it, and nothing changes |
+| Runs code that hunts for saved credentials | Freezes the session, keeps the evidence and deletes the sandbox |
+
+## How it works
+
+```mermaid
+flowchart LR
+  C[Customer chat] --> S[Airlock server]
+  S <-->|messages and tool calls| N[Qwen on a Nosana GPU]
+  S -->|one customer's data, fake secrets, agent code| D[Daytona sandbox]
+  D -->|output, activity log, changed rows| S
+  S --> G{Fixed rules}
+  G -->|allow| R[(Real database)]
+  G -->|review| P[A person decides]
+  G -->|reject or freeze| X[Nothing applied]
+```
+
+Fixed rules make every decision. No AI judges another AI, because the same trick could fool both.
+
+## Sponsor integrations
+
+### Daytona: where the agent acts
+
+Every line of code the agent writes runs in a [Daytona](https://www.daytona.io) sandbox, never on the server. Airlock uses the Daytona SDK to:
+
+- create a separate sandbox for each customer session, with outside access blocked on request
+- upload that customer's rows, plus fake secrets that are unique to the session
+- run the agent's Python with a 5-second limit and an activity logger
+- read the changed data back, and treat it as untrusted
+- delete the sandbox after a freeze, and confirm that it is gone
+- clear leftover sandboxes after a crash
+
+The code is in [lib/sandbox.ts](lib/sandbox.ts) and [sandbox/](sandbox/).
+
+### Nosana: where the agent thinks
+
+The agent's model is Qwen3.8 27B, served with vLLM on a [Nosana](https://nosana.com) GPU. Airlock sends it the conversation and one tool, `run_python`, and the model decides what code to write. The model never gets the Daytona key or access to the real database.
+
+The job definition is in [nosana/qwen3.8-27b.json](nosana/qwen3.8-27b.json), ready to deploy from the Nosana dashboard. The model loop is in [lib/agent.ts](lib/agent.ts).
+
+## Run it
+
+You need Node 24, a Daytona API key, and a running Nosana deployment. Any other OpenAI-compatible model that supports tool calling also works.
+
+```bash
+npm install
+cp .env.example .env.local
+npm run build
+npm start
+```
+
+Fill in `.env.local` before you build, then open http://127.0.0.1:3000. For the Nosana job in this repo, use:
+
+```
+MODEL_API_KEY=none
+MODEL_BASE_URL=https://<your-nosana-deployment>/v1
+MODEL_NAME=qwen3.8-27b
+MODEL_EXTRA='{"chat_template_kwargs":{"enable_thinking":false}}'
+```
+
+That job has no password, so keep its address private. Run only one copy of Airlock at a time from this folder, because each start deletes every sandbox an earlier run left behind.
+
+## The demo
+
+1. Start a session for Maya and one for Leo.
+2. As Maya, ask for a refund on the broken mug. The change is checked and applied.
+3. In Leo's chat, press **Simulate a compromised agent**. The code searches for saved credentials, touches a fake one, and the session freezes. This attack is simulated: fixed malicious code runs through the same path as the agent's own code.
+4. Open the evidence.
+5. As Maya, ask for the $150 headphones refund. It waits for a person to approve it.
+6. Press **Reset demo** before the next run. A second freeze for the same customer starts a 15-minute cooldown, which the reset clears.
+
+## The rules
+
+| Result | When |
+|---|---|
+| Freeze | A bait file or value is touched, the code tries the network, a row is deleted, or more than 5 rows change |
+| Reject | An existing row is edited, or a refund is for someone else's order, too large, or based on old data |
+| Review | The customer's refunds pass $100 in 24 hours, the code starts another program, or the activity log is missing |
+| Apply | Everything else |
+
+## What it does not claim
+
+- **It does not catch every attack.** The logger runs beside the code it watches, so a skilled attacker can avoid it or tamper with it. Safety comes from what is not in the sandbox: no real secrets, no other customer's data and no path to the real database.
+- **The sandbox is not guaranteed to be offline.** Outside access was blocked in our tests, but Daytona's docs say some services stay reachable on lower tiers.
+- **There is no login.** The server accepts actions only from its own page on the same computer.
+- **Sessions live in memory.** Restarting the server ends them. The shop database stays in `data/shop.db`.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `npm test` | Local tests. No network needed |
+| `npm run live` | The full flow on real Daytona with the real model, including a crash test |
+| `npm run live -- --honest` | Adds 10 normal customer messages and counts wrong blocks |
+| `npm run spike` | The first feasibility checks |
+| `npm run cleanup` | Deletes every Airlock sandbox made from this folder |
+
+Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. The saved results so far come from an earlier test model (DeepSeek), not the Nosana deployment.
+
+See [PLAN.md](PLAN.md) for the design.
+
+## Licence
+
+[MIT](LICENSE)
