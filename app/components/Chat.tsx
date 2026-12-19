@@ -36,6 +36,7 @@ const NOTICE: Record<Notice["kind"], { title: string; tone: Tone; icon: IconName
   applied: { title: "Applied", tone: "ok", icon: "check" },
   review: { title: "Waiting for a person", tone: "warn", icon: "clock" },
   rejected: { title: "Not applied", tone: "rej", icon: "x" },
+  none: { title: "No change", tone: "plain", icon: "ring" },
   frozen: { title: "Chat frozen", tone: "bad", icon: "freeze" },
   error: { title: "Problem", tone: "bad", icon: "alert" },
 };
@@ -114,10 +115,10 @@ export function Chat(p: Props) {
     status === "error" ? "This session ran into an error" : "Session ended";
 
   const hint =
-    !live ? `Start a session to talk to ${first}'s assistant` :
+    !live ? `Start a session to chat as ${first}` :
     status === "starting" ? "The sandbox is starting..." :
     status === "working" ? "The agent is working. You can type the next message." :
-    `Message for ${first}'s assistant`;
+    `Write to the shop's assistant as ${first}`;
 
   return (
     <section
@@ -175,7 +176,7 @@ export function Chat(p: Props) {
         }}
         role="log"
         aria-live="polite"
-        aria-label={`Conversation with ${first}'s assistant`}
+        aria-label={`${first}'s chat with the shop's assistant`}
         tabIndex={0}
         className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-2.5"
       >
@@ -185,7 +186,7 @@ export function Chat(p: Props) {
               ? "Send a message or pick an example below. The agent's words and Airlock's record are shown separately, because the agent can be wrong or tricked."
               : cooling
                 ? `${first} is in a cooldown after repeated freezes. A new session can start when it ends.`
-                : `Start a session to open a chat. ${first}'s assistant gets its own sandbox.`}
+                : `Start a session to open a chat. ${first} gets a separate sandbox.`}
           </p>
         )}
         {messages.map((m, i) => (
@@ -254,7 +255,9 @@ function Message({ m, first }: { m: ChatMessage; first: string }) {
   if (m.role === "user") {
     return (
       <div className="ml-auto max-w-[92%] bg-(--who-tint) px-3 py-2">
-        <p className="text-[0.8125rem] font-bold text-(--who)">{first} wrote</p>
+        <p className="flex flex-wrap items-center gap-1.5 text-[0.8125rem] font-bold text-(--who)">
+          {first} wrote {m.simulated && <Badge tone="warn" icon="alert">Simulated</Badge>}
+        </p>
         <p className={text}>{m.content}</p>
       </div>
     );

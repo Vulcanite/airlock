@@ -50,9 +50,15 @@ function Body({ e, all, people, onSelect, onClose }: {
       )}
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        {e.message && (
+          <div className="mb-3 border-l-[6px] border-ink bg-wash px-3 py-2">
+            <p className="text-[0.8125rem] font-bold text-ink-soft">What the customer asked</p>
+            <p className="max-h-[12dvh] overflow-auto font-medium whitespace-pre-wrap [overflow-wrap:anywhere]">{e.message}</p>
+          </div>
+        )}
         {e.simulated && (
           <p className="hatch border border-dashed border-warn bg-warn-tint px-3 py-1.5 font-semibold">
-            Simulated: this code was injected by the demo button. The model did not write it.
+            Simulated: this message and code were injected by the demo button. The model did not write the code.
           </p>
         )}
 

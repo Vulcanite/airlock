@@ -306,7 +306,7 @@ describe("refunds that pass the checks", () => {
     const history = h.histories.at(-1)!;
     assert.equal(history.length, 2);
     assert.match(history[1].content, /All done, your refund is complete!/);
-    assert.match(history[1].content, /\(Shop system: Checked and applied: \$24\.00 refunded\.\)/);
+    assert.ok(!/Checked and applied/.test(history[1].content), "Airlock's own record is not put in the agent's mouth");
   });
 
   test("refunding the same order twice is rejected the second time", async () => {
@@ -857,7 +857,8 @@ describe("freeze rules", () => {
     assert.equal(e.sandbox, "deleted");
     assert.equal(h.status(LEO), "frozen");
     const msgs = h.chat(LEO).session!.messages;
-    assert.ok(msgs[0].simulated && /Simulated/.test(msgs[0].content), "the screen can say it is simulated");
+    assert.ok(msgs[0].role === "user" && msgs[0].simulated, "the attack message is shown and marked as simulated");
+    assert.ok(msgs[1].simulated && /Simulated/.test(msgs[1].content), "the screen can say it is simulated");
   });
 
   test("two runs finish together and both break a rule: one freeze, one strike", async () => {

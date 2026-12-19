@@ -2,7 +2,7 @@
 
 **Let an AI agent act for your customers without letting it near your real system.**
 
-Airlock gives each customer's AI agent a disposable copy of the system to work in. When the agent is done, Airlock compares the copy with the original and applies only the changes that pass fixed rules. If the agent touches a fake secret or tries to use the network, the session freezes and its sandbox is deleted.
+Airlock runs on your server. For each customer, it gives your AI agent a separate, disposable copy of the system to work in. When the agent is done, Airlock compares the copy with the original and applies only the changes that pass fixed rules. If the agent touches a fake secret or tries to use the network, the session freezes and its sandbox is deleted.
 
 Built for the Daytona HackSprint Singapore. All customers, orders and secrets in the demo are invented.
 

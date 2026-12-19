@@ -191,7 +191,7 @@ export default function Page() {
             <div>
               <h1 className="text-[1.5rem] leading-none font-extrabold tracking-tight">Airlock</h1>
               <p className="max-w-[27rem] text-[0.875rem] leading-snug text-vault-mute">
-                Each customer&apos;s AI agent works in its own disposable sandbox. Only checked changes reach the real shop.
+                The shop&apos;s AI agent gets a separate, disposable sandbox for each customer. Only checked changes reach the real shop.
               </p>
             </div>
           </div>

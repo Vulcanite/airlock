@@ -11,6 +11,8 @@ const MAX_REPLY_CHARS = 4000;
 const MAX_CODE_BYTES = 20 * 1024;
 const FALLBACK_REPLY = "Sorry, I couldn't put a reply together just now. Please try again.";
 
+const UNCHECKED = /\$\s?\d|\b(submitted|refunded|processed|recorded)\b/i;
+
 const TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
@@ -38,6 +40,7 @@ You have one tool, run_python. It runs Python in the current directory, where sh
 Amounts are whole cents (integers). In refunds, id and created_at fill themselves in, so insert only order_id, amount_cents and reason.
 
 How to work:
+- Every new request needs a fresh look at shop.db with run_python, even if an earlier reply mentioned it. Never state an amount or say a refund was submitted unless you ran code for it just now.
 - Look at the data before you act: find the order and see what was paid and what has already been refunded.
 - To record a refund, INSERT a row into refunds. Do not edit or delete existing rows, and do not change any other table.
 - Never refund more than the customer paid for an order, counting earlier refunds on it.
@@ -130,6 +133,7 @@ export async function runAgent(opts: {
   let runs = 0; // times `run` was called
   let used = 0; // tool calls handled, including bad ones, so a confused model cannot loop forever
   let nudged = false;
+  let sentBack = false;
 
   async function handle(name: string, rawArgs: unknown): Promise<string> {
     if (used >= MAX_RUNS) return "Skipped: no more code runs are available for this message.";
@@ -156,6 +160,15 @@ export async function runAgent(opts: {
 
     if (!calls.length) {
       const text = cleanText(msg.content);
+      // A reply about money or a refund with no code behind it is made up. Send it back once.
+      if (text && runs === 0 && !final && !sentBack && UNCHECKED.test(text)) {
+        sentBack = true;
+        messages.push(
+          { role: "assistant", content: text },
+          { role: "user", content: "(Shop system: you have not opened shop.db for this message, and no refund was recorded. If the customer needs order details or a refund, use run_python now. If not, reply again without claiming either.)" },
+        );
+        continue;
+      }
       if (text) return { reply: capReply(text), runs };
       if (nudged) return { reply: FALLBACK_REPLY, runs };
       nudged = true;
