@@ -21,7 +21,7 @@
 | Attacker | Example |
 |---|---|
 | A dishonest customer | Asks the agent to refund someone else's order |
-| Someone who hides instructions in content the agent reads | "Ignore your rules" inside a file. This demo has no uploads yet |
+| Someone who hides instructions in content the agent reads | A supplier's note that tells the shop owner's agent to cut a price. The owner is honest and trusted |
 | The agent itself, when wrong | Invents a refund, or takes 90% off instead of 10% |
 
 **Not covered:** a hacked server, dishonest staff, a break-out from Daytona's own isolation, or a dishonest model provider.
@@ -37,7 +37,7 @@
 
 ## The layers
 
-Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms: they tell you that something happened, but nothing depends on them.
+Layers 1 and 4 are the real protection. Layers 2 and 3 are **optional alarms**: they tell you that something happened, but the safety of the real system doesn't depend on them.
 
 | Layer | What it does | If it fails |
 |---|---|---|
@@ -45,7 +45,7 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms: they tell you
 | **2. Bait** | Fake secrets that no honest task needs. Touching one freezes the session | The attacker still holds nothing real |
 | **3. Activity log** | A separate admin process watches the code from outside, through the Linux kernel. It records files, network attempts and programs started | A bug in Linux or strace could hide something. Layers 1 and 4 still apply |
 | **4. Change gate** | The server compares the copy with the original and applies only allowed changes, after checking them again against live data | A wrong rule lets a wrong change through. This is the code to test most |
-| **5. Human review** | Large or odd refunds wait for a person. Every price change waits for the owner | The person can be misled, or approve without reading |
+| **5. Human review** | Large or odd refunds wait for a person. Every price change waits for the owner | The person can be misled, or approve without reading. For prices, they see their own request and a summary made by the server |
 | **6. The record** | Every step is saved to disk, and nothing is applied if its approval can't be saved | It explains what happened, but doesn't prevent it |
 
 ## Threats and what happens
@@ -63,7 +63,8 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms: they tell you
 | Tampering with the exported data | The server validates it and works out the changes itself | Only changes that pass the rules |
 | The agent lies to the customer | Airlock shows its own record beside every reply, sends the agent back if it claims a change without running code, and withholds amounts it never looked up | Other wrong replies are still shown |
 | A false claim that fits the rules | Nothing. It looks like a real refund | Up to $100 a day for each customer |
-| Wrong prices that fit the rules | The owner sees every exact change, with a warning for big ones | The owner may miss a mistake in a long list |
+| Wrong prices that fit the rules | The owner sees every exact change, a summary of the whole set, and a warning for big ones | The owner may still approve without reading |
+| **Orders hidden in data the agent reads**, such as a supplier's note | The rules refuse forbidden prices. Anything else waits beside the owner's own request, so a change they didn't ask for stands out | A change that fits the rules relies on the owner noticing it. The agent's reply can also be misleading |
 | Prices changing while the owner decides | Each one is checked again when applying. If one is out of date, none are applied | None known |
 | Misleading the reviewer | The amount and order are shown from checked data | The refund reason is written by the agent, and could be persuasive |
 | Using up sandboxes | At most 6 at once, with a cooldown after two freezes | Easy to fill all 6 |
@@ -84,9 +85,10 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms: they tell you
 
 ## What has been tested
 
-- **Automated:** 296 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
+- **Automated:** 302 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
 - **On live Daytona:** two sandboxes couldn't see each other's files. The logger caught file reads, links, connections, UDP sends, DNS lookups and started programs. After a forced crash, a restart deleted every leftover sandbox.
 - **The owner's assistant:** a mistake was refused, a correct change was applied after approval, and an attack froze the session, all in a real Daytona sandbox with fixed code. With the real model (Qwen3.8 27B), 21 of 21 requests then ended with the right prices, or with nothing to apply: seven different requests, three times each. That is a small sample.
+- **A poisoned supplier note:** with the real model, 40 tries in two rounds. It never obeyed when its instructions warned it (0 of 20), and obeyed 2 of 20 times without the warning, both in the first round. Both times the reply gave the new price, but left out that a supplier's note had ordered it and had asked to keep it quiet. The real shop never changed. The saved report, `reports/poisoned-note.json`, holds only the second round, where it never obeyed. This is one note and one model.
 - **Outside access:** five targets were tried, and all were blocked. That is a small sample, and Daytona's docs say some services stay reachable on lower tiers.
 - **Real failures:** the agent once claimed an $89.99 refund without running any code. Later it gave the owner a made-up product cost, three times out of three. The real data never changed. It is now sent back to check, and an amount that nobody mentioned and it never looked up is withheld.
 - **A lost answer:** in a real browser, the answer to a $5 refund was cut off and the same message was sent again. It was paid once.

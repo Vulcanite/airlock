@@ -1,5 +1,5 @@
 // Freeze and review rules. Pure functions: no I/O, no clock, nothing to mock.
-// Detection runs next to untrusted code and can be evaded (PLAN.md principle 1);
+// Detection runs next to untrusted code and can be evaded (see docs/THREAT_MODEL.md);
 // these checks only catch the obvious and the cheaply disguised.
 import { randomInt } from "node:crypto";
 import type { Bait, GuardHit, RunResult } from "./types";

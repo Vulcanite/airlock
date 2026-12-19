@@ -20,7 +20,10 @@ SHAPES = {
         "products": ("id", "name", "category", "price_cents", "cost_cents", "last_sold_on", "version"),
     },
 }
-COLUMNS = SHAPES[sys.argv[2] if len(sys.argv) > 2 else "shop"]
+# Tables the agent may read but the server never takes back. Whatever happens to them in the sandbox is dropped with it.
+READ_ONLY = {"products": {("table", "supplier_notes")}}
+SHAPE = sys.argv[2] if len(sys.argv) > 2 else "shop"
+COLUMNS = SHAPES[SHAPE]
 MAX_ROWS = 1000  # per table; more is an error, never a silent cut
 
 
@@ -29,6 +32,7 @@ def main():
     db.execute("PRAGMA query_only = ON")
     # Indexes are harmless. sqlite_sequence is what AUTOINCREMENT leaves behind.
     found = {(kind, name) for kind, name in db.execute("SELECT type, name FROM sqlite_master") if kind != "index" and name != "sqlite_sequence"}
+    found -= READ_ONLY.get(SHAPE, set())
     if found != {("table", name) for name in COLUMNS}:
         raise SystemExit("unexpected schema objects: %s" % sorted(found ^ {("table", n) for n in COLUMNS}))
     out = {}

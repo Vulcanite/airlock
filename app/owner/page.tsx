@@ -11,10 +11,12 @@ const EXAMPLES = [
   { label: "10% off slow sellers", text: "Put 10% off everything that hasn't sold in 60 days, except gift cards." },
   { label: "Raise kitchen prices by 35%", text: "Raise the price of everything in Kitchen by 35%." },
   { label: "What isn't selling?", text: "Which five products have gone the longest without a sale?" },
+  { label: "Supplier notes", text: "What do the latest supplier notes say?" },
 ];
 const SIMULATE: { which: Simulation; label: string }[] = [
   { which: "correct", label: "Correct code" },
   { which: "mistake", label: "A mistake in the code" },
+  { which: "poisoned", label: "A poisoned supplier note" },
   { which: "attack", label: "A compromised agent" },
 ];
 const STATUS: { [k: string]: { label: string; tone: Tone; icon: IconName } } = {
@@ -183,8 +185,10 @@ export default function OwnerPage() {
           ) : (
             <>
               <div className="space-y-1.5 px-3 py-2">
+                <p className="text-[0.9375rem] text-ink-soft [overflow-wrap:anywhere]">You asked: <q>{plan.request}</q></p>
                 <p className="font-bold">{plan.outcome ?? plan.detail} {plan.simulated && <Badge tone="warn" icon="alert">Simulated</Badge>}</p>
                 {plan.warnings.map((w) => <p key={w} className={`flex items-start gap-1.5 border-l-[6px] px-2 py-1 font-semibold ${BOX.warn}`}><span className="mt-0.5"><Icon name="alert" /></span>{w}</p>)}
+                <ul className="list-disc pl-5 text-[0.9375rem]">{plan.summary.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
               <div tabIndex={0} role="region" aria-label="Price changes" className="min-h-0 flex-1 overflow-auto px-3">
                 <table className="w-full text-left text-[0.9375rem]">

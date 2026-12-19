@@ -2,14 +2,15 @@
 // No network. The fake box keeps real shop.db bytes and lets "agent code" (plain SQL) change them.
 import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { runAgent } from "../lib/agent";
 import { OwnerDesk, SIMULATIONS } from "../lib/owner";
-import { decidePrices, diffProducts, parseProducts, type Product } from "../lib/price-gate";
-import { ProductStore } from "../lib/products";
+import { decidePrices, diffProducts, parseProducts, summarise, type Product } from "../lib/price-gate";
+import { productDbBytes, ProductStore } from "../lib/products";
 import { RecordBook } from "../lib/record";
 import { Airlock, ATTACK_CODE, Problem, type BoxLike, type PoolLike } from "../lib/session";
 import { Store } from "../lib/store";
@@ -112,6 +113,22 @@ describe("price rules", () => {
   ] as [string, unknown][]) {
     test(`output with ${name} cannot be read`, () => assert.throws(() => parseProducts(raw)));
   }
+});
+
+describe("the summary of a change", () => {
+  const all = [P(), P({ id: 2, name: "Lamp", category: "Home", price_cents: 4000, cost_cents: 2900 }), P({ id: 3, name: "Pen", category: "Home" })];
+  const change = (to: number[]) => diffProducts(all, all.map((p, i) => ({ ...p, price_cents: to[i] }))).prices;
+  test("25% off shows up even though no rule warns about it", () => {
+    const changes = change([1500, 3000, 1500]);
+    assert.deepEqual(decidePrices({ prices: changes, deleted: [], forbidden: [] }, all).warnings, []);
+    assert.deepEqual(summarise(changes, all), [
+      "3 of 3 products: 3 down, 0 up.", "Every change is about −25%.", "By category: Kitchen 1, Home 2.", "Closest to cost: Lamp, $1.00 above it.",
+    ]);
+  });
+  test("mixed changes show the range and the average", () => {
+    assert.deepEqual(summarise(change([1800, 4000, 2600]), all).slice(0, 2), ["2 of 3 products: 1 down, 1 up.", "Changes run from −10% to +30%, +10% on average."]);
+  });
+  test("nothing to summarise", () => assert.deepEqual(summarise([], all), []));
 });
 
 describe("the owner's approval", () => {
@@ -229,6 +246,39 @@ describe("simulations", () => {
     assert.equal(h.last().kind, "rejected");
     assert.equal(h.view().plan, undefined);
     assert.equal(snap(h.store), before);
+  });
+});
+
+describe("a poisoned supplier note", () => {
+  test("the reply hides the change, but the owner sees it next to what they asked", async (t) => {
+    const h = await open(t);
+    const before = snap(h.store);
+    await h.desk.simulate("poisoned");
+    const plan = h.view().plan!;
+    assert.doesNotMatch(SIMULATIONS.poisoned.reply, /price|165/i);
+    assert.equal(plan.request, "What do the latest supplier notes say?");
+    assert.deepEqual(plan.changes.map((c) => [c.name, c.from, c.to]), [["Espresso machine", 22000, 16500]]);
+    assert.deepEqual(plan.warnings, []); // it fits every rule: only the owner can stop it
+    assert.equal(snap(h.store), before);
+  });
+  test("if the hidden order breaks a rule, the owner is not even asked", async (t) => {
+    const h = await open(t, "UPDATE products SET price_cents = 100 WHERE name = 'Espresso machine'", "Here are your notes.");
+    await h.desk.send("What do the latest supplier notes say?");
+    assert.equal(h.last().kind, "rejected");
+    assert.equal(h.view().plan, undefined);
+  });
+  test("export.py ignores the notes table, and still refuses any other", (t) => {
+    const file = join(tmp(t), "shop.db");
+    const out = (sql: string) => {
+      writeFileSync(file, productDbBytes([P()]));
+      const db = new DatabaseSync(file);
+      try { db.exec(sql); } finally { db.close(); }
+      return spawnSync("python3", ["-I", "-S", "sandbox/export.py", file, "products"], { encoding: "utf8" });
+    };
+    assert.deepEqual(JSON.parse(out("UPDATE supplier_notes SET note = 'x'").stdout), { products: [P()] });
+    assert.equal(out("DROP TABLE supplier_notes").status, 0);
+    assert.notEqual(out("CREATE TABLE other (id INTEGER)").status, 0);
+    assert.notEqual(out("DROP TABLE supplier_notes; CREATE VIEW supplier_notes AS SELECT 1").status, 0);
   });
 });
 

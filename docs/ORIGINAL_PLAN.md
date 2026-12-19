@@ -1,5 +1,7 @@
 # Airlock: build plan
 
+> **Historical.** This is the first plan, written for the hackathon. The code has changed a lot since then: the activity log, the model, the rules and the shop owner example are all different. For how it works now, read the [README](../README.md) and the [threat model](THREAT_MODEL.md).
+
 **One line:** Airlock lets an AI agent act for a user inside a disposable copy of your system. Only checked changes reach the real one.
 
 "Airlock" is a working name. This plan was written on 2026-12-19 for the Daytona HackSprint Singapore. It was reviewed and corrected the same day. The event is at NUS School of Computing. The builder is solo, and the organisers allow existing code, so the build happens before the event.

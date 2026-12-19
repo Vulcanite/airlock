@@ -1,5 +1,5 @@
 // Ties it together: sessions, the order of the checks, freezes, reviews and strikes.
-// State lives in memory (PLAN.md section 7); only the shop database is on disk.
+// State lives in memory (see docs/THREAT_MODEL.md); only the shop database is on disk.
 import { randomUUID } from "node:crypto";
 import { runAgent, type Turn } from "./agent";
 import { decide, diff, money, parseRows } from "./gate";

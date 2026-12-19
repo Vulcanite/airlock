@@ -1,4 +1,4 @@
-// Shared contract. Every module codes against these shapes; see PLAN.md for the rules.
+// Shared contract. Every module codes against these shapes; the rules are in gate.ts and guard.ts.
 
 export type Verdict = "allow" | "review" | "reject" | "freeze";
 

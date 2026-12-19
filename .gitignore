@@ -5,3 +5,4 @@ node_modules/
 *.tsbuildinfo
 data/
 next-env.d.ts
+__pycache__/

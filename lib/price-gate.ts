@@ -17,7 +17,10 @@ export interface PriceDiff {
   /** Plain descriptions of edits that are never allowed. */
   forbidden: string[];
 }
-export interface PriceDecision { verdict: "confirm" | "reject" | "freeze"; rule?: string; detail: string; changes: PriceChange[]; warnings: string[] }
+export interface PriceDecision { verdict: "confirm" | "reject" | "freeze"; rule?: string; detail: string; changes: PriceChange[]; warnings: string[];
+  /** Facts about the whole change, worked out here and never by the agent. */
+  summary: string[];
+}
 
 export const GIFT_CARDS = "Gift cards";
 const BIG_MOVE = 0.3;
@@ -76,11 +79,35 @@ export function refusePrice(c: PriceChange, live: Product | undefined): string |
   return null;
 }
 
+const signed = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%`;
+
+/** A long list hides mistakes, so the owner also gets the shape of the whole change: 25% off is easy to see here when they asked for 10%. */
+export function summarise(changes: PriceChange[], live: Product[]): string[] {
+  if (!changes.length) return [];
+  const byId = new Map(live.map((p) => [p.id, p]));
+  const moves = changes.map((c) => ((c.to - c.from) / c.from) * 100);
+  const [low, high, average] = [Math.min(...moves), Math.max(...moves), moves.reduce((a, b) => a + b, 0) / moves.length].map(Math.round);
+  const down = moves.filter((m) => m < 0).length;
+  const categories = new Map<string, number>();
+  for (const c of changes) {
+    const k = byId.get(c.id)?.category ?? "Unknown";
+    categories.set(k, (categories.get(k) ?? 0) + 1);
+  }
+  const room = (c: PriceChange) => c.to - (byId.get(c.id)?.cost_cents ?? 0);
+  const tightest = changes.reduce((a, b) => (room(b) < room(a) ? b : a));
+  return [
+    `${changes.length} of ${live.length} products: ${down} down, ${changes.length - down} up.`,
+    low === high ? `${changes.length === 1 ? "The" : "Every"} change is about ${signed(low)}.` : `Changes run from ${signed(low)} to ${signed(high)}, ${signed(average)} on average.`,
+    `By category: ${[...categories].map(([k, n]) => `${k} ${n}`).join(", ")}.`,
+    `Closest to cost: ${tightest.name}, ${money(room(tightest))} above it.`,
+  ];
+}
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Fixed rules, in order: freeze, reject, otherwise ask the owner. Nothing is ever applied without asking. */
 export function decidePrices(d: PriceDiff, live: Product[]): PriceDecision {
-  const stop = (verdict: "freeze" | "reject", rule: string, detail: string): PriceDecision => ({ verdict, rule, detail, changes: [], warnings: [] });
+  const stop = (verdict: "freeze" | "reject", rule: string, detail: string): PriceDecision => ({ verdict, rule, detail, changes: [], warnings: [], summary: [] });
   if (d.deleted.length) return stop("freeze", "F3", `The agent deleted ${count(d.deleted.length, "product", "products")}, so the session was frozen and nothing was applied.`);
 
   const byId = new Map(live.map((p) => [p.id, p]));
@@ -89,11 +116,11 @@ export function decidePrices(d: PriceDiff, live: Product[]): PriceDecision {
     const more = problems.length > 1 ? ` There are ${problems.length} problems in total.` : "";
     return stop("reject", "reject", `Nothing can be applied, because ${problems[0]}.${more}`);
   }
-  if (!d.prices.length) return { verdict: "confirm", detail: "The agent made no changes.", changes: [], warnings: [] };
+  if (!d.prices.length) return { verdict: "confirm", detail: "The agent made no changes.", changes: [], warnings: [], summary: [] };
 
   const warnings: string[] = [];
   const big = d.prices.filter((c) => Math.abs(c.to - c.from) > c.from * BIG_MOVE);
   if (big.length) warnings.push(`${count(big.length, "price moves", "prices move")} by more than 30%.`);
   if (d.prices.length > MANY_PRODUCTS) warnings.push(`This changes ${d.prices.length} products at once.`);
-  return { verdict: "confirm", detail: `${count(d.prices.length, "price", "prices")} will change. Nothing else was touched.`, changes: d.prices, warnings };
+  return { verdict: "confirm", detail: `${count(d.prices.length, "price", "prices")} will change. Nothing else will.`, changes: d.prices, warnings, summary: summarise(d.prices, live) };
 }

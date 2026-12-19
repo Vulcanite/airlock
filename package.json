@@ -11,6 +11,7 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "spike": "tsx --env-file=.env.local scripts/spike.ts",
+    "poison": "tsx --env-file=.env.local scripts/poison.ts",
     "live": "tsx --env-file=.env.local scripts/live.ts",
     "cleanup": "tsx --env-file=.env.local scripts/cleanup.ts"
   },

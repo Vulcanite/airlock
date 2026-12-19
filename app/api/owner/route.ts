@@ -9,7 +9,7 @@ const body = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
   z.strictObject({ action: z.literal("end") }),
   z.strictObject({ action: z.literal("send"), message: z.string().trim().min(1).max(1000) }),
-  z.strictObject({ action: z.literal("simulate"), which: z.enum(["correct", "mistake", "attack"]) }),
+  z.strictObject({ action: z.literal("simulate"), which: z.enum(["correct", "mistake", "poisoned", "attack"]) }),
   z.strictObject({ action: z.literal("decide"), planId: z.uuid(), apply: z.boolean() }),
 ]);
 

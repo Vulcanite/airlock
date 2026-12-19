@@ -1,4 +1,4 @@
-// Shared request checks. There is no login (PLAN.md section 3), so only this page on this computer may post.
+// Shared request checks. There is no login (see docs/THREAT_MODEL.md), so only this page on this computer may post.
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 import { Problem } from "./session";
