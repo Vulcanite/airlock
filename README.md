@@ -23,19 +23,33 @@ Companies are giving AI assistants the power to run code and change data. One ba
 
 ## How it works
 
-```mermaid
-flowchart LR
-  C[Customer chat] --> S[Airlock server]
-  S <-->|messages and tool calls| N[Qwen on a Nosana GPU]
-  S -->|one customer's data, fake secrets, agent code| D[Daytona sandbox]
-  D -->|output, activity log, changed rows| S
-  S --> G{Fixed rules}
-  G -->|allow| R[(Real database)]
-  G -->|review| P[A person decides]
-  G -->|reject or freeze| X[Nothing applied]
-```
+<img src="docs/architecture.png" width="620" alt="Airlock architecture: a customer's message goes to Qwen on a Nosana GPU, its code runs in a Daytona sandbox, and fixed checks decide whether changes reach the real database">
 
 Fixed rules make every decision. No AI judges another AI, because the same trick could fool both.
+
+## Screenshots
+
+These come from one live run, with Qwen3.8 27B on Nosana and real Daytona sandboxes.
+
+**A fair refund is checked and applied**
+
+![Maya's $24 refund is applied to the real shop database](docs/refund-applied.png)
+
+**A simulated attack freezes one customer, while the other keeps working**
+
+![Leo's chat is frozen while Maya's session stays ready](docs/attack-frozen.png)
+
+**The evidence shows what the code did.** The secrets shown are fake bait.
+
+![Evidence panel with the rule, the code, the files it touched and what it printed](docs/evidence.png)
+
+**A large refund waits for a person**
+
+![A $150 refund waits in the review queue](docs/waiting-for-review.png)
+
+**Once approved, it reaches the real database**
+
+![The approved $150 refund appears in the real shop database](docs/refund-approved.png)
 
 ## Sponsor integrations
 
