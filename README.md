@@ -123,6 +123,23 @@ That job has no password, so keep its address private. Run only one copy of Airl
 | Review | The customer's refunds pass $100 in 24 hours, the code starts another program, or the activity log is missing |
 | Apply | Everything else |
 
+## FAQ
+
+**Isn't this just a guardrail?**
+Airlock includes guardrails, but it doesn't depend on them catching everything. A guardrail tries to spot bad behaviour, and if it misses, the agent is already touching your real system. In Airlock the agent only ever touches a copy, and only changes that pass fixed rules reach the real database. If your agent needs just one narrow action, a single well-checked tool is simpler. Airlock is for agents that need to run open-ended code.
+
+**Why not just use database permissions or a transaction?**
+Use them too. They protect the database, but they don't stop code from reading files, stealing keys or using the network. Airlock runs that code in a separate sandbox that holds no real keys.
+
+**What if an attacker avoids the bait?**
+They still have only that one customer's data, and their changes still have to pass the gate.
+
+**What can still go wrong?**
+A bad refund that fits the rules, such as a false claim under $100, would go through. A skilled attacker might also leak that one customer's own data.
+
+**Does it work beyond refunds?**
+This demo handles one action: refunds. The same pattern can cover other actions, but each one needs its own rules.
+
 ## What it does not claim
 
 - **It does not catch every attack.** The logger runs beside the code it watches, so a skilled attacker can avoid it or tamper with it. Safety comes from what is not in the sandbox: no real secrets, no other customer's data and no path to the real database.
