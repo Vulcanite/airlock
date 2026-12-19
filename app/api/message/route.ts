@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { post } from "../../../lib/http";
-import { airlock } from "../../../lib/session";
+import { app } from "../../../lib/app";
 export const runtime = "nodejs";
 
 const body = z.union([
@@ -11,4 +11,4 @@ const body = z.union([
 
 /** Answers when the message is fully handled; the page follows progress through /api/state. */
 export const POST = (req: NextRequest) =>
-  post(req, body, (b) => ("message" in b ? airlock().send(b.sessionId, b.message) : airlock().simulateAttack(b.sessionId)));
+  post(req, body, (b) => ("message" in b ? app().airlock.send(b.sessionId, b.message) : app().airlock.simulateAttack(b.sessionId)));

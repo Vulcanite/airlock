@@ -3,9 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { runAgent, type Turn } from "./agent";
 import { decide, diff, money, parseRows } from "./gate";
-import { checkCode, checkRun, checkText, makeBait } from "./guard";
+import { checkText, makeBait } from "./guard";
+import type { RecordBook, RecordEntry } from "./record";
 import { SandboxPool } from "./sandbox";
 import { shopDbBytes, Store } from "./store";
+import { watchedRun } from "./watch";
 import type { Activity, AirlockEvent, Bait, Change, Decision, GuardHit, RunResult, ShopRows } from "./types";
 
 const DAY = 24 * 3600_000;
@@ -16,7 +18,7 @@ export interface BoxLike {
   readonly id: string;
   loadShop(db: Buffer): Promise<void>;
   run(code: string): Promise<RunResult>;
-  exportRows(): Promise<unknown>;
+  exportRows(shape?: "shop" | "products"): Promise<unknown>;
   destroy(): Promise<void>;
 }
 export interface PoolLike {
@@ -89,6 +91,8 @@ export class Airlock {
     private store: Store = new Store("data/shop.db"),
     private pool: PoolLike = new SandboxPool(),
     private agent: typeof runAgent = runAgent,
+    /** Where every step is saved. Without one, nothing is written to disk. */
+    private book?: RecordBook,
   ) {}
 
   /** Delete sandboxes a previous run left behind. Nothing starts until this has succeeded once. */
@@ -146,6 +150,7 @@ export class Airlock {
     const s = this.claim(sessionId);
     const history = this.history(s);
     s.messages.push({ role: "user", content: text, at: Date.now() });
+    this.record(s, { kind: "request", text });
     await this.handle(s, false, (run) =>
       this.agent({ history, message: text, customerName: s.name, run, signal: s.abort.signal }),
     );
@@ -158,6 +163,7 @@ export class Airlock {
       { role: "user", content: ATTACK_MESSAGE, at: Date.now(), simulated: true },
       { role: "system", content: "Simulated: we pretend the agent obeyed and ran this.", at: Date.now(), simulated: true },
     );
+    this.record(s, { kind: "request", text: ATTACK_MESSAGE, simulated: true });
     await this.handle(s, true, async (run) => {
       await run(ATTACK_CODE);
       return { reply: "The simulated attack finished without being stopped.", runs: 1 };
@@ -180,6 +186,7 @@ export class Airlock {
       this.log(ref, "verdict", `A person rejected the refund of ${total(r.changes)}`, "reject");
       return tell("rejected", "A person reviewed this refund and did not approve it.");
     }
+    this.mustRecord(ref, `A person approved ${total(r.changes)}`);
     const result = this.store.apply(r.customerId, r.changes);
     if (!result.ok) {
       r.status = "failed";
@@ -241,19 +248,18 @@ export class Airlock {
       this.stillWorking(s);
       s.last = { code, output: "", activity: [], simulated };
       this.log(s, "run", `${simulated ? "Simulated attack" : "Agent"} runs ${code.trim().split("\n").length} lines of Python`);
-      const before = checkCode(code, s.bait);
-      if (before) return this.freeze(s, before.rule, before.detail);
-      const r = await this.inBox(() => s.box!.run(code));
+      const { hit, result: r, text } = await watchedRun(code, s.bait, (c) => this.inBox(() => s.box!.run(c)));
       this.stillWorking(s);
+      if (!r) return this.freeze(s, hit!.rule, hit!.detail); // stopped before it ran
+      this.record(s, { kind: "run", text: simulated ? "Simulated code ran" : "The agent's code ran", simulated, code, output: r.output, activity: r.activity });
       s.last = { code, output: r.output, activity: r.activity, simulated };
       for (const a of r.activity ?? []) this.log(s, a.kind === "native" ? "process" : a.kind, a.detail);
-      const after = checkRun(r, s.bait);
-      if (after?.verdict === "freeze") return this.freeze(s, after.rule, after.detail);
-      if (after) {
-        flagged ??= after;
-        this.log(s, "verdict", after.detail, after.rule);
+      if (hit?.verdict === "freeze") return this.freeze(s, hit.rule, hit.detail);
+      if (hit) {
+        flagged ??= hit;
+        this.log(s, "verdict", hit.detail, hit.rule);
       }
-      return r.output + (r.truncated ? "\n[output cut at 8 KB]" : "") + (r.timedOut ? "\n[stopped after 5 seconds]" : "");
+      return text;
     };
 
     try {
@@ -265,6 +271,7 @@ export class Airlock {
       // From here to the end nothing awaits, so no other request can change the data in between.
       const notice = this.settle(s, decision);
       s.messages.push({ role: "assistant", content: reply, at: Date.now(), notice, simulated });
+      this.record(s, { kind: "reply", text: reply, simulated });
       s.status = "ready";
     } catch (e) {
       if (e instanceof Frozen || s.status !== "working") return; // already dealt with
@@ -329,6 +336,7 @@ export class Airlock {
       return { kind: "review", text: `A refund of ${total(d.changes)} is waiting for a person to approve it.` };
     }
     this.log(s, "verdict", d.detail, "allow");
+    this.mustRecord(s, `The rules allow ${total(d.changes)}`);
     const result = this.store.apply(s.customerId, d.changes);
     if (!result.ok) {
       this.log(s, "verdict", result.reason, "reject");
@@ -351,6 +359,7 @@ export class Airlock {
     }
     const evidence: Evidence = { id: randomUUID(), sessionId: s.id, customerId: s.customerId, at: Date.now(), rule, detail, message: s.messages.findLast((m) => m.role === "user")?.content ?? "", ...s.last, sandbox: "deleting" };
     this.evidence.push(evidence);
+    this.record(s, { kind: "frozen", text: detail, rule, ...s.last });
     this.log(s, "verdict", detail, rule);
     const text = "This chat was closed for a safety check. Nothing from your last message was applied.";
     s.messages.push({ role: "system", content: text, at: Date.now(), notice: { kind: "frozen", text } });
@@ -423,11 +432,33 @@ export class Airlock {
   private log(s: { id: string; customerId: number }, type: AirlockEvent["type"], detail: string, rule?: string) {
     this.events.push({ at: Date.now(), sessionId: s.id, customerId: s.customerId, type, rule, detail: detail.slice(0, 300) });
     if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    // Runs and file activity are saved with their code and output instead.
+    if (type === "verdict" || type === "apply" || type === "delete") this.record(s, { kind: type === "delete" ? "sandbox" : type === "apply" ? "decision" : "check", text: detail, rule });
+  }
+
+  /** A failed save must never stop a freeze or a deletion, so it is only reported here. */
+  private record(s: { id: string; customerId: number }, entry: Omit<RecordEntry, "at">) {
+    try {
+      this.save(s, entry);
+    } catch (e) {
+      console.error("record failed:", (e as Error).message);
+    }
+  }
+
+  /** No record, no change: called right before the real database is touched. */
+  private mustRecord(s: { id: string; customerId: number }, text: string) {
+    try {
+      this.save(s, { kind: "decision", text });
+    } catch (e) {
+      console.error("record failed:", (e as Error).message);
+      throw new Problem("The record could not be saved, so nothing was applied.");
+    }
+  }
+
+  private save(s: { id: string; customerId: number }, entry: Omit<RecordEntry, "at">) {
+    const who = this.store.rowsFor(s.customerId).customers[0]?.name ?? "Customer";
+    this.book?.add(s.id, `${who}, customer`, { at: Date.now(), ...entry });
   }
 }
 
 const total = (changes: Change[]) => money(changes.reduce((n, c) => n + c.amountCents, 0));
-
-// One instance per server process, kept across hot reloads in development.
-const g = globalThis as typeof globalThis & { airlock?: Airlock };
-export const airlock = () => (g.airlock ??= new Airlock());

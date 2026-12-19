@@ -135,6 +135,21 @@ export const btn = {
   chipOn: "inline-flex items-center gap-1 rounded-full border border-ink bg-ink px-2 py-px text-[0.8125rem] font-semibold text-white disabled:opacity-45",
 };
 
+// ---- Switching between the two examples ----
+
+export function Examples({ here }: { here: "customer" | "owner" }) {
+  const item = (id: typeof here, href: string, text: string) => (
+    <a
+      href={href}
+      aria-current={id === here ? "page" : undefined}
+      className={`rounded-[4px] border-2 px-2.5 py-1 text-[0.9375rem] font-bold ${id === here ? "border-hazard bg-vault-raise" : "border-transparent text-vault-mute hover:text-vault-text"}`}
+    >
+      {text}
+    </a>
+  );
+  return <nav aria-label="Examples" className="flex gap-1">{item("customer", "/", "Customer refunds")}{item("owner", "/owner", "Shop owner")}</nav>;
+}
+
 // ---- Modal ----
 
 /** A native dialog: Escape closes it, focus stays inside it, and focus returns to what opened it. */

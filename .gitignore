@@ -3,5 +3,5 @@ node_modules/
 .env*
 !.env.example
 *.tsbuildinfo
-data/*.db*
+data/
 next-env.d.ts

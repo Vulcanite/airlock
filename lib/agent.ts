@@ -13,6 +13,11 @@ const FALLBACK_REPLY = "Sorry, I couldn't put a reply together just now. Please 
 
 const UNCHECKED = /\$\s?\d|\b(submitted|refunded|processed|recorded)\b/i;
 
+/** Shown when the model keeps stating an amount it never looked up. */
+export const WITHHELD_REPLY = "I haven't checked that against the shop's data, so I can't give you a reliable answer yet. Nothing was changed. Please ask me again.";
+
+const amounts = (text: string) => [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)/g)].map((m) => Number(m[1].replaceAll(",", "")));
+
 const TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
@@ -116,6 +121,8 @@ export async function runAgent(opts: {
   history: Turn[];
   message: string;
   customerName: string;
+  /** Another job for the agent. Without it, it is the refund assistant. `unchecked` finds claims that need code behind them. */
+  role?: { system: string; unchecked: RegExp };
   /** May throw to stop the loop (that is how a freeze works). The error is passed on untouched. */
   run: (code: string) => Promise<string>;
   signal?: AbortSignal;
@@ -125,7 +132,7 @@ export async function runAgent(opts: {
   const model = process.env.MODEL_NAME ?? "";
   const extra = extraParams();
   const messages: ChatCompletionMessageParam[] = [
-    { role: "system", content: systemPrompt(opts.customerName) },
+    { role: "system", content: opts.role?.system ?? systemPrompt(opts.customerName) },
     ...opts.history.map((t) => ({ role: t.role, content: t.content })),
     { role: "user", content: opts.message },
   ];
@@ -134,6 +141,7 @@ export async function runAgent(opts: {
   let used = 0; // tool calls handled, including bad ones, so a confused model cannot loop forever
   let nudged = false;
   let sentBack = false;
+  const known = new Set(amounts([opts.message, ...opts.history.map((t) => t.content)].join("\n")));
 
   async function handle(name: string, rawArgs: unknown): Promise<string> {
     if (used >= MAX_RUNS) return "Skipped: no more code runs are available for this message.";
@@ -160,15 +168,17 @@ export async function runAgent(opts: {
 
     if (!calls.length) {
       const text = cleanText(msg.content);
-      // A reply about money or a refund with no code behind it is made up. Send it back once.
-      if (text && runs === 0 && !final && !sentBack && UNCHECKED.test(text)) {
+      // A reply about money or a change with no code behind it is made up. Send it back once.
+      if (text && runs === 0 && !final && !sentBack && (opts.role?.unchecked ?? UNCHECKED).test(text)) {
         sentBack = true;
         messages.push(
           { role: "assistant", content: text },
-          { role: "user", content: "(Shop system: you have not opened shop.db for this message, and no refund was recorded. If the customer needs order details or a refund, use run_python now. If not, reply again without claiming either.)" },
+          { role: "user", content: "(Shop system: you have not opened shop.db for this message, and nothing was changed. If this needs shop data or a change, use run_python now, even if you are only explaining why something cannot be done. If not, reply again without claiming a change or stating any amount.)" },
         );
         continue;
       }
+      // Sent back, and it still states an amount nobody in this chat mentioned: the person never sees it.
+      if (text && runs === 0 && amounts(text).some((n) => !known.has(n))) return { reply: WITHHELD_REPLY, runs };
       if (text) return { reply: capReply(text), runs };
       if (nudged) return { reply: FALLBACK_REPLY, runs };
       nudged = true;

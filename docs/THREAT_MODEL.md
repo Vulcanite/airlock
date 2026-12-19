@@ -1,0 +1,95 @@
+# Threat model
+
+> It describes the code in this repository, not a finished product.
+
+## The assumption
+
+**Assume the agent can be fooled.** Airlock doesn't try to decide whether a prompt is safe. It limits what a fooled agent can reach, then checks what it did before anything becomes real. It doesn't replace a web application firewall or an AI guardrail. The [README](../README.md#three-layers-three-jobs) explains what each one is for.
+
+## What we protect
+
+| Asset | Where it lives |
+|---|---|
+| The real databases | The server. The sandbox has no path to them |
+| Real keys (Daytona, model) | The server. They are never sent to a sandbox |
+| Other customers' data | The server. Each customer's sandbox gets only their own rows |
+| This customer's data | The server (including saved records), this customer's sandbox, and the model provider |
+| The product list, with costs | The server, the owner's sandbox, and the model provider |
+
+## Who we defend against
+
+| Attacker | Example |
+|---|---|
+| A dishonest customer | Asks the agent to refund someone else's order |
+| Someone who hides instructions in content the agent reads | "Ignore your rules" inside a file. This demo has no uploads yet |
+| The agent itself, when wrong | Invents a refund, or takes 90% off instead of 10% |
+
+**Not covered:** a hacked server, dishonest staff, a break-out from Daytona's own isolation, or a dishonest model provider.
+
+## What we trust
+
+| Trusted | Not trusted |
+|---|---|
+| The Airlock server and its rules | The customer's messages |
+| The real database | The model's replies and code |
+| Daytona's isolation between sandboxes | **Everything that comes out of a sandbox**, including the activity log and the exported data |
+| The shop owner, and the person who approves refunds | |
+
+## The layers
+
+Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be avoided.
+
+| Layer | What it does | If it fails |
+|---|---|---|
+| **1. Isolation** | The code runs in a separate sandbox, with a copy of one customer's data and no real keys | Depends on Daytona. A break-out is outside this model |
+| **2. Bait** | Fake secrets that no honest task needs. Touching one freezes the session | The attacker still holds nothing real |
+| **3. Activity log** | Records files, network attempts and programs started | A forged log looks clean. Layers 1 and 4 still apply |
+| **4. Change gate** | The server compares the copy with the original and applies only allowed changes, after checking them again against live data | A wrong rule lets a wrong change through. This is the code to test most |
+| **5. Human review** | Large or odd refunds wait for a person. Every price change waits for the owner | The person can be misled, or approve without reading |
+| **6. The record** | Every step is saved to disk, and nothing is applied if its approval can't be saved | It explains what happened, but doesn't prevent it |
+
+## Threats and what happens
+
+| Threat | What stops it | What is left |
+|---|---|---|
+| Refunding someone else's order | The order isn't in the sandbox, and the gate rejects it | None known |
+| Refunding too much, or twice | The gate counts earlier and waiting refunds, then checks again when applying | A customer can never get back more than they paid, but a repeated partial refund can be paid twice (see the 150-second gap below) |
+| Splitting a large refund into small ones | The $100 limit covers a rolling 24 hours | Up to $100 a day without review |
+| Deleting or bulk-changing data | Freeze, and only the copy was touched | None known |
+| Stealing keys | Only fake ones are there | None for real keys |
+| **Sending data out** | Outside access is blocked on request, and attempts cause a freeze | **The freeze comes after the code has run.** If the block fails, this customer's data may already be gone |
+| **Tampering with the log** | Nothing stops this. A missing or broken log sends changes to review | **Agent code has admin rights in its sandbox, so it can forge a clean log** |
+| Tampering with the exported data | The server validates it and works out the changes itself | Only changes that pass the rules |
+| The agent lies to the customer | Airlock shows its own record beside every reply, sends the agent back if it claims a change without running code, and withholds amounts it never looked up | Other wrong replies are still shown |
+| A false claim that fits the rules | Nothing. It looks like a real refund | Up to $100 a day for each customer |
+| Wrong prices that fit the rules | The owner sees every exact change, with a warning for big ones | The owner may miss a mistake in a long list |
+| Prices changing while the owner decides | Each one is checked again when applying. If one is out of date, none are applied | None known |
+| Misleading the reviewer | The amount and order are shown from checked data | The refund reason is written by the agent, and could be persuasive |
+| Using up sandboxes | At most 6 at once, with a cooldown after two freezes | Easy to fill all 6 |
+
+## Known gaps in this code
+
+| Gap | Why it matters | Fix |
+|---|---|---|
+| **No login** | The server trusts the page to say who the customer is. It only accepts requests from its own page on the same computer | Required before any real use |
+| **The logger runs beside the code it watches**, with admin rights available | It can be avoided or forged | Run agent code as a limited user, and log from outside its reach |
+| **The browser gives up after 150 seconds** | The refund may still go through. A customer who asks again could get a partial refund twice | Give each request an ID, and apply it only once |
+| Reading the fake key from the environment isn't logged | It is caught only if the value shows up later | Remove that bait, or accept it |
+| A sandbox is reused for a whole session | Something left by one message can affect the next, for the same customer | Use a new sandbox for each message |
+| The evidence panel shows only the last code run | It can miss the run that caused the problem. The saved record has every run, but the refund screen doesn't show it | Show the record there too |
+| **Saved records are plain files**, kept until someone deletes them | They hold messages and customer data, and anyone with access to the server can read or change them | Limit who can read them, set a deletion date, and store them where they can't be edited |
+| Fake secrets can appear in the refund example's activity log before the session freezes | They aren't real, but whoever reads the log sees them | Hide the values |
+| Sessions, reviews and cooldowns live in memory | A restart loses them, including refunds waiting for approval | Store them in a database |
+| The Nosana job has no password | Anyone with the address can use the model | Add a key to the model server |
+
+## What has been tested
+
+- **Automated:** 283 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
+- **On live Daytona:** two sandboxes couldn't see each other's files. The logger caught file reads, links, connections, UDP sends, DNS lookups and started programs. After a forced crash, a restart deleted every leftover sandbox.
+- **The owner's assistant:** a mistake was refused, a correct change was applied after approval, and an attack froze the session, all in a real Daytona sandbox with fixed code. With the real model (Qwen3.8 27B), 21 of 21 requests then ended with the right prices, or with nothing to apply: seven different requests, three times each. That is a small sample.
+- **Outside access:** five targets were tried, and all were blocked. That is a small sample, and Daytona's docs say some services stay reachable on lower tiers.
+- **Real failures:** the agent once claimed an $89.99 refund without running any code. Later it gave the owner a made-up product cost, three times out of three. The real data never changed. It is now sent back to check, and an amount that nobody mentioned and it never looked up is withheld.
+- **Still possible:** in one later run, it said a $5 price was prepared when nothing had changed. Airlock's own note beside the reply said so.
+- **Not tested:** an outside security review, attackers who actively tamper with the logger, heavy load, or a real customer.
+
+The attack in the demo is simulated. In a few tries, the real model refused to hunt for secrets, so fixed malicious code runs through the same checks instead.

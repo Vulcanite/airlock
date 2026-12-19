@@ -250,7 +250,7 @@ export function Chat(p: Props) {
   );
 }
 
-function Message({ m, first }: { m: ChatMessage; first: string }) {
+export function Message({ m, first }: { m: ChatMessage; first: string }) {
   const text = "whitespace-pre-wrap [overflow-wrap:anywhere]";
   if (m.role === "user") {
     return (

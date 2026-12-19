@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { post } from "../../../lib/http";
-import { airlock } from "../../../lib/session";
+import { app } from "../../../lib/app";
 export const runtime = "nodejs";
 
 const body = z.union([
@@ -10,4 +10,4 @@ const body = z.union([
 ]);
 
 export const POST = (req: NextRequest) =>
-  post(req, body, (b) => (b.action === "start" ? airlock().start(b.customerId) : airlock().end(b.sessionId)));
+  post(req, body, (b) => (b.action === "start" ? app().airlock.start(b.customerId) : app().airlock.end(b.sessionId)));

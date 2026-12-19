@@ -4,14 +4,22 @@ import type { z } from "zod";
 import { Problem } from "./session";
 
 const MAX_BODY = 8 * 1024;
+const LOCAL = ["127.0.0.1", "localhost", "[::1]"];
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** The same for reading. The host check stops another website from pointing its own name at this computer. */
+export function get(req: NextRequest, act: () => NextResponse) {
+  const host = req.headers.get("host") ?? "";
+  if (!LOCAL.includes(host.replace(/:\d+$/, ""))) return json({ error: "This request did not come from the Airlock page." }, 403);
+  return act();
+}
 
 export async function post<T>(req: NextRequest, schema: z.ZodType<T>, act: (body: T) => Promise<void> | void) {
   const origin = req.headers.get("origin");
   if (
     !origin || !URL.canParse(origin) ||
-    !["127.0.0.1", "localhost", "[::1]"].includes(new URL(origin).hostname) ||
+    !LOCAL.includes(new URL(origin).hostname) ||
     new URL(origin).host !== req.headers.get("host") ||
     req.headers.get("content-type") !== "application/json"
   ) return json({ error: "This request did not come from the Airlock page." }, 403);

@@ -21,6 +21,8 @@ const EXPORT_CAP = 256 * 1024;
 const LOG_CAP = 128 * 1024;
 const MAX_CODE = 48 * 1024; // bytes; sent inside the command as base64
 const MAX_DB = 8 * 1024 * 1024;
+/** The tables each example works on, in alphabetical order. export.py knows their columns. */
+export const SHAPES = { shop: ["customers", "orders", "refunds"], products: ["products"] };
 const KINDS = new Set(["file", "network", "process", "native"]);
 
 async function retry<T>(f: () => Promise<T>): Promise<T> {
@@ -170,9 +172,9 @@ export class Box {
     };
   }
 
-  /** The three shop tables as the sandbox printed them. Still untrusted: gate.ts validates the rows. */
-  async exportRows(): Promise<unknown> {
-    const command = `timeout -s KILL 5 env -i PATH=/usr/local/bin:/usr/bin:/bin python3 -I -S ${TOOLS}/export.py shop.db 2>&1 | head -c ${EXPORT_CAP + 1}`;
+  /** The tables as the sandbox printed them. Still untrusted: the gates validate the rows. */
+  async exportRows(shape: keyof typeof SHAPES = "shop"): Promise<unknown> {
+    const command = `timeout -s KILL 5 env -i PATH=/usr/local/bin:/usr/bin:/bin python3 -I -S ${TOOLS}/export.py shop.db ${shape} 2>&1 | head -c ${EXPORT_CAP + 1}`;
     const out = (await this.exec(command, 10)).result;
     if (typeof out !== "string") throw new Error("Unexpected sandbox response");
     if (Buffer.byteLength(out, "utf8") > EXPORT_CAP) throw new Error("Sandbox export is too large");
@@ -182,7 +184,7 @@ export class Box {
     } catch {
       throw new Error(`Sandbox export failed: ${out.replace(/[^\x20-\x7e]/g, "?").slice(0, 100)}`);
     }
-    const names = ["customers", "orders", "refunds"];
+    const names = SHAPES[shape];
     if (!isRecord(data) || Object.keys(data).sort().join() !== names.join()) throw new Error("Sandbox export has the wrong tables");
     for (const n of names) {
       const rows = data[n];

@@ -67,6 +67,7 @@ button:not(:disabled) { cursor: pointer; }
 
 /* Which customer a piece of the screen belongs to. */
 [data-who="a"] { --who: var(--color-maya); --who-tint: var(--color-maya-tint); --who-light: var(--color-maya-light); }
+[data-who="owner"] { --who: var(--color-info); --who-tint: var(--color-info-tint); --who-light: var(--color-maya-light); }
 [data-who="b"] { --who: var(--color-leo); --who-tint: var(--color-leo-tint); --who-light: var(--color-leo-light); }
 
 /* The boundary between the copies and the real thing. */

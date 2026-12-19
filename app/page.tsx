@@ -3,36 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StateView } from "../lib/session";
 import { Chat } from "./components/Chat";
+import { post } from "./components/client";
 import { EvidenceDialog } from "./components/EvidenceDialog";
 import { Log, type Person } from "./components/Log";
 import { Reviews } from "./components/Reviews";
 import { Shop } from "./components/Shop";
-import { btn, clock, Icon, Modal } from "./components/ui";
+import { btn, clock, Examples, Icon, Modal } from "./components/ui";
 
 type Busy = "start" | "end" | "send" | "simulate";
 
 const POLL_MS = 500;
 const POLL_TIMEOUT_MS = 3000;
-// A start or a reset can take a while when Daytona is slow, and the server reports the real outcome.
-const ACTION_TIMEOUT_MS = 120_000;
 const SEND_TIMEOUT_MS = 150_000;
-
-/** Posts JSON and returns the server's error text, or null when it worked. */
-async function post(url: string, body: unknown, timeoutMs = ACTION_TIMEOUT_MS): Promise<string | null> {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
-    if (res.ok) return null;
-    const data: unknown = await res.json().catch(() => null);
-    const msg = data && typeof data === "object" && "error" in data ? (data as { error: unknown }).error : null;
-    return typeof msg === "string" ? msg : `The server answered with status ${res.status}.`;
-  } catch {
-    return ctl.signal.aborted ? "The server took too long to answer." : "Could not reach the server.";
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const looksLikeState = (d: unknown): d is StateView =>
   !!d && typeof d === "object" && Array.isArray((d as StateView).chats) && Array.isArray((d as StateView).events) &&
@@ -195,6 +177,7 @@ export default function Page() {
               </p>
             </div>
           </div>
+          <Examples here="customer" />
           <dl className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <div>
               <dt className="text-[0.8125rem] text-vault-mute">Model</dt>
@@ -264,7 +247,7 @@ export default function Page() {
         <div className="p-4">
           <h2 id="reset-title" className="text-[1.25rem] font-extrabold">Reset the demo?</h2>
           <p className="mt-1 text-ink-soft">
-            This ends both sessions, deletes every sandbox, and puts the shop back to its starting data. The log, reviews and evidence are cleared.
+            This ends every session in both examples, deletes every sandbox, and puts the shop back to its starting data. The log, reviews and evidence are cleared. Saved records are kept.
           </p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className={btn.line} autoFocus onClick={() => setConfirmReset(false)}>Cancel</button>

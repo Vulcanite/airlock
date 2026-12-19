@@ -1,20 +1,26 @@
-"""Print the shop tables from a database as JSON, or fail.
+"""Print the tables from a database as JSON, or fail.
 
-usage: env -i PATH=... python3 -I -S export.py shop.db
+usage: env -i PATH=... python3 -I -S export.py shop.db [shop|products]
 
 The database was written by untrusted code, so open it read-only and refuse
-anything that is not exactly the three shop tables. The server checks the
+anything that is not exactly the expected tables. The server checks the
 output again; this only keeps the obvious junk from getting that far.
 """
 import json
 import sqlite3
 import sys
 
-COLUMNS = {
-    "customers": ("id", "name", "email"),
-    "orders": ("id", "customer_id", "item", "paid_cents", "status", "version"),
-    "refunds": ("id", "order_id", "amount_cents", "reason", "created_at"),
+SHAPES = {
+    "shop": {
+        "customers": ("id", "name", "email"),
+        "orders": ("id", "customer_id", "item", "paid_cents", "status", "version"),
+        "refunds": ("id", "order_id", "amount_cents", "reason", "created_at"),
+    },
+    "products": {
+        "products": ("id", "name", "category", "price_cents", "cost_cents", "last_sold_on", "version"),
+    },
 }
+COLUMNS = SHAPES[sys.argv[2] if len(sys.argv) > 2 else "shop"]
 MAX_ROWS = 1000  # per table; more is an error, never a silent cut
 
 
