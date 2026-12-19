@@ -10,7 +10,12 @@ Don't try to judge what the agent was told. Check what it did, before it becomes
 
 More and more apps have an AI chatbot that does things for you. You ask, and the agent changes a real system.
 
-Most safety work goes into the prompt: better instructions, filters, refusals. These help, but there are endless ways to word an attack, and one miss can reach live data. An agent can also simply be wrong. In our own testing, it told a customer that $89.99 had been refunded when it hadn't done anything.
+Two things can go wrong:
+
+- **Someone tricks the agent.** Better instructions and filters help, but there are endless ways to word an attack, and one miss can reach live data.
+- **The agent makes a mistake on its own.** In one of our refund tests, a customer asked for a refund, and the agent replied that $89.99 had been refunded. It had made that number up, and no refund had happened. Nobody was attacking it.
+
+So you can't rely on what the agent was told, or on what it says it did. You have to check what it actually changed.
 
 ## The pattern
 
@@ -132,7 +137,7 @@ All customers, orders and secrets are invented.
 
 ## Screenshots of the refund example
 
-These come from one live run, with Qwen3.8 27B on Nosana and real Daytona sandboxes.
+These come from one live run, with a real model and real Daytona sandboxes.
 
 **A fair refund is checked and applied**
 
@@ -157,11 +162,17 @@ These come from one live run, with Qwen3.8 27B on Nosana and real Daytona sandbo
 ## What it runs on
 
 - **[Daytona](https://www.daytona.io) is where the agent acts.** Each customer session gets its own sandbox, which is deleted after a freeze or when the session ends.
-- **[Nosana](https://nosana.com) is where the agent thinks.** It hosts Qwen3.8 27B with vLLM. The job file is [nosana/qwen3.8-27b.json](nosana/qwen3.8-27b.json).
+- **Any LLM is where the agent thinks.** It needs an OpenAI-compatible API and support for tool calling. It can be a hosted API or a model you run yourself.
+
+We tested with Qwen3.8 27B, a fairly small open model, running on vLLM. We rented a GPU from [Nosana](https://nosana.com) for it, and [that setup is here](nosana/qwen3.8-27b.json) if you want to copy it. Nothing in the code depends on it. Other models may behave differently, so test yours first.
 
 ## Run it
 
-You need Node 24, a Daytona API key, and a running Nosana deployment. Any other OpenAI-compatible model that supports tool calling also works.
+You need:
+
+- Node 24
+- A [Daytona](https://www.daytona.io) API key
+- An LLM API that is OpenAI-compatible and supports tool calling: its URL, its key and the model name
 
 ```bash
 npm install
@@ -170,16 +181,17 @@ npm run build
 npm start
 ```
 
-Fill in `.env.local` before you build, then open http://127.0.0.1:3000. For the Nosana job in this repo, use:
+Fill in `.env.local` before you build, then open http://127.0.0.1:3000. These are the model settings:
 
 ```
-MODEL_API_KEY=none
-MODEL_BASE_URL=https://<your-nosana-deployment>/v1
-MODEL_NAME=qwen3.8-27b
-MODEL_EXTRA='{"chat_template_kwargs":{"enable_thinking":false}}'
+MODEL_BASE_URL=https://<your-llm-api>/v1
+MODEL_API_KEY=<your key, or "none" if the server doesn't need one>
+MODEL_NAME=<the model's name>
 ```
 
-That job has no password, so keep its address private. Run only one copy of Airlock at a time from this folder, because each start deletes every sandbox an earlier run left behind.
+If your model "thinks" before it answers, turning that off makes replies much faster. Set `MODEL_EXTRA` for this; [.env.example](.env.example) has examples. If your model server has no key, keep its address private.
+
+Run only one copy of Airlock at a time from this folder, because each start deletes every sandbox an earlier run left behind.
 
 ## The demo
 
@@ -201,7 +213,7 @@ That job has no password, so keep its address private. Run only one copy of Airl
 
 ### Recorded run
 
-[demo/full-demo.webm](demo/full-demo.webm) shows one full run of the refund example on 2026-12-19, with Qwen3.8 27B on Nosana and live Daytona sandboxes:
+[demo/full-demo.webm](demo/full-demo.webm) shows one full run of the refund example on 2026-12-19, with Qwen3.8 27B and live Daytona sandboxes:
 
 | Step | Time |
 |---|---|
@@ -231,7 +243,7 @@ A false claim that fits the rules would go through. A skilled attacker might als
 | `npm run spike` | The first feasibility checks |
 | `npm run cleanup` | Deletes every Airlock sandbox made from this folder |
 
-Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. Those saved results come from an earlier test model (DeepSeek), not the Nosana deployment.
+Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. Those saved results come from an earlier test model (DeepSeek), not Qwen3.8.
 
 The first design is in [PLAN.md](PLAN.md). This project started at the Daytona HackSprint Singapore in December 2026.
 

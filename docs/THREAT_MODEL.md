@@ -80,7 +80,7 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 | **Saved records are plain files**, kept until someone deletes them | They hold messages and customer data, and anyone with access to the server can read or change them | Limit who can read them, set a deletion date, and store them where they can't be edited |
 | Fake secrets can appear in the refund example's activity log before the session freezes | They aren't real, but whoever reads the log sees them | Hide the values |
 | Sessions, reviews and cooldowns live in memory | A restart loses them, including refunds waiting for approval | Store them in a database |
-| The Nosana job has no password | Anyone with the address can use the model | Add a key to the model server |
+| The example model server in [nosana/](../nosana/qwen3.8-27b.json) has no key | Anyone with the address can use the model | Add a key, or use an API that has one |
 
 ## What has been tested
 
