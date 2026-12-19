@@ -89,6 +89,17 @@ That job has no password, so keep its address private. Run only one copy of Airl
 5. As Maya, ask for the $150 headphones refund. It waits for a person to approve it.
 6. Press **Reset demo** before the next run. A second freeze for the same customer starts a 15-minute cooldown, which the reset clears.
 
+### Recorded run
+
+[demo/full-demo.webm](demo/full-demo.webm) shows one full run on 2026-12-19, with Qwen3.8 27B on Nosana and live Daytona sandboxes:
+
+| Step | Time |
+|---|---|
+| Both sandboxes ready | 2.8 s |
+| $24 refund checked and applied | 11.2 s |
+| Simulated attack frozen | 1.3 s |
+| $150 refund sent for review | 12.1 s |
+
 ## The rules
 
 | Result | When |
@@ -115,7 +126,7 @@ That job has no password, so keep its address private. Run only one copy of Airl
 | `npm run spike` | The first feasibility checks |
 | `npm run cleanup` | Deletes every Airlock sandbox made from this folder |
 
-Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. The saved results so far come from an earlier test model (DeepSeek), not the Nosana deployment.
+Stop the app before running the live commands, because they delete each other's sandboxes. Results are saved in `reports/`. Those saved results come from an earlier test model (DeepSeek), not the Nosana deployment.
 
 See [PLAN.md](PLAN.md) for the design.
 

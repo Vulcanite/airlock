@@ -288,7 +288,7 @@ Build approve, reject and the strike table.
 
 Add a reset button, scripted attack, backup recording and README.
 **Check:** five clean rehearsals in a row, each ending with zero sandboxes.
-**Result on 2026-12-19: not passed yet, 4 of 5.** Run 3 failed because the free model hit its rate limit. Nothing was applied, and the session stayed usable. Repeat with the Qwen key. The backup recording is also still to do.
+**Result on 2026-12-19: not passed yet, 4 of 5.** Run 3 failed because the free model hit its rate limit. Nothing was applied, and the session stayed usable. That was on DeepSeek. One full run then passed with Qwen3.8 27B on Nosana, and it is recorded in `demo/full-demo.webm`. Five in a row on Qwen is still to do.
 
 ### If time runs short
 
