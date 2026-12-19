@@ -8,7 +8,15 @@ Built for the Daytona HackSprint Singapore. All customers, orders and secrets in
 
 ## The problem
 
-Companies are giving AI assistants the power to run code and change data. One bad prompt, or one hidden instruction in a file, can make an assistant leak secrets or damage records. A firewall sees the web request, but not what the agent does next.
+More and more apps now have an AI chatbot that does things for you. Instead of clicking through a whole website, you ask, and the agent does it.
+
+To do that, the agent works on the live system. If it is badly set up, or its guardrail fails, it can do something it was never supposed to do, and the damage is already real.
+
+**Airlock's answer is to isolate first, check second, and only then apply:**
+
+1. **Isolate.** Everything the agent runs happens in a separate sandbox, on a copy.
+2. **Check.** Fixed rules look at what it actually did and changed.
+3. **Apply.** Only valid changes reach the real system. Large ones wait for a person.
 
 **Who it is for:** teams adding an AI assistant that takes actions for customers, such as refunds, bookings or account changes.
 
