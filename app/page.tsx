@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StateView } from "../lib/session";
 import { Chat } from "./components/Chat";
-import { post } from "./components/client";
+import { post, UNSURE } from "./components/client";
 import { EvidenceDialog } from "./components/EvidenceDialog";
 import { Log, type Person } from "./components/Log";
 import { Reviews } from "./components/Reviews";
@@ -75,7 +75,8 @@ export default function Page() {
     setErrors((e) => ({ ...e, [customerId]: undefined }));
     const error = await post(url, body, timeout);
     setBusy((b) => ({ ...b, [customerId]: undefined }));
-    if (error) setErrors((e) => ({ ...e, [customerId]: error }));
+    const safe = kind === "send" && error && UNSURE.includes(error) ? " Your message may still go through. You can send it again: it will not run twice." : "";
+    if (error) setErrors((e) => ({ ...e, [customerId]: error + safe }));
     return !error;
   }, []);
 
@@ -154,7 +155,7 @@ export default function Page() {
         evidence={latestEvidence(c.customerId)}
         onStart={() => void act(c.customerId, "start", "/api/session", { action: "start", customerId: c.customerId })}
         onEnd={() => c.session && void act(c.customerId, "end", "/api/session", { action: "end", sessionId: c.session.id })}
-        onSend={(message) => (c.session ? act(c.customerId, "send", "/api/message", { sessionId: c.session.id, message }, SEND_TIMEOUT_MS) : Promise.resolve(false))}
+        onSend={(message, requestId) => (c.session ? act(c.customerId, "send", "/api/message", { sessionId: c.session.id, requestId, message }, SEND_TIMEOUT_MS) : Promise.resolve(false))}
         onSimulate={() => c.session && void act(c.customerId, "simulate", "/api/message", { sessionId: c.session.id, simulateAttack: true }, SEND_TIMEOUT_MS)}
         onOpenEvidence={setEvidenceId}
         onDismissError={() => setErrors((e) => ({ ...e, [c.customerId]: undefined }))}

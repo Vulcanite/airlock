@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 // A start or a reset can take a while when Daytona is slow, and the server reports the real outcome.
 const ACTION_TIMEOUT_MS = 120_000;
 
+/** The two errors where the server may still have done the work. */
+export const UNSURE = ["The server took too long to answer.", "Could not reach the server."];
+
 /** Posts JSON and returns the server's error text, or null when it worked. */
 export async function post(url: string, body: unknown, timeoutMs = ACTION_TIMEOUT_MS): Promise<string | null> {
   const ctl = new AbortController();
@@ -16,7 +19,7 @@ export async function post(url: string, body: unknown, timeoutMs = ACTION_TIMEOU
     const msg = data && typeof data === "object" && "error" in data ? (data as { error: unknown }).error : null;
     return typeof msg === "string" ? msg : `The server answered with status ${res.status}.`;
   } catch {
-    return ctl.signal.aborted ? "The server took too long to answer." : "Could not reach the server.";
+    return UNSURE[ctl.signal.aborted ? 0 : 1];
   } finally {
     clearTimeout(timer);
   }

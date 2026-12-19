@@ -1,6 +1,6 @@
 // The change gate: pure functions only. Everything from the sandbox is untrusted.
 import { z } from "zod";
-import type { Change, Decision, Diff, ShopRows } from "./types";
+import type { Change, Decision, Diff, Order, ShopRows } from "./types";
 
 export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -100,7 +100,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Fixed rules, in order: freeze, reject, review, allow.
  * `live` is the customer's rows right now; `recentCents` is their refunds in the last 24 hours plus those awaiting review.
  */
-export function decide(d: Diff, ctx: { before: ShopRows; live: ShopRows; recentCents: number }): Decision {
+export function decide(d: Diff, ctx: { before: ShopRows; live: ShopRows; recentCents: number; now?: number }): Decision {
   const stop = (verdict: "freeze" | "reject", rule: string, detail: string): Decision => ({
     verdict,
     rule,
@@ -122,6 +122,9 @@ export function decide(d: Diff, ctx: { before: ShopRows; live: ShopRows; recentC
   }
 
   const orders = new Map(ctx.live.orders.map((o) => [o.id, o]));
+  const since = new Date((ctx.now ?? Date.now()) - 24 * 3600_000).toISOString();
+  const recentOrders = new Set(ctx.live.refunds.filter((r) => r.created_at >= since).map((r) => r.order_id));
+  let repeated: Order | undefined;
   const refunded = new Map<number, number>();
   for (const r of ctx.live.refunds) refunded.set(r.order_id, (refunded.get(r.order_id) ?? 0) + r.amount_cents);
 
@@ -139,6 +142,7 @@ export function decide(d: Diff, ctx: { before: ShopRows; live: ShopRows; recentC
       return reject(`refunds on order #${o.id} (${o.item}) would reach ${money(reached)}, more than the ${money(o.paid_cents)} paid`);
     }
     refunded.set(o.id, reached);
+    if (recentOrders.has(o.id)) repeated ??= o;
     total += c.amountCents;
   }
 
@@ -149,6 +153,15 @@ export function decide(d: Diff, ctx: { before: ShopRows; live: ShopRows; recentC
       verdict: "review",
       rule: "R1",
       detail: `This customer's refunds would reach ${money(ctx.recentCents + total)} within 24 hours, above the ${money(REVIEW_LIMIT_CENTS)} limit, so a person must approve them first.`,
+      changes,
+    };
+  }
+  // The same request in other words looks exactly like a second honest refund, so a person decides.
+  if (repeated) {
+    return {
+      verdict: "review",
+      rule: "R4",
+      detail: `Order #${repeated.id} (${repeated.item}) already has a refund from the last 24 hours, so a person must check this isn't a repeat.`,
       changes,
     };
   }

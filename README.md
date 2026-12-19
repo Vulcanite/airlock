@@ -62,6 +62,7 @@ Prompts are not judged. Fixed rules make every decision, because an AI judge cou
 | Order of the steps: copy, run, compare, decide, apply | **Keep it.** This is the pattern |
 | Treating everything from the sandbox as untrusted | **Keep it** |
 | Checking the rules again at the moment of applying | **Keep it** |
+| An ID for each request, so it is never handled twice | **Keep it** |
 | What data goes into the copy | **Replace it** with what each of your users may see |
 | The rules ([lib/gate.ts](lib/gate.ts), [lib/price-gate.ts](lib/price-gate.ts)) | **Replace them.** Each action needs its own |
 | Sandbox and model providers | **Swap them** if you like |
@@ -113,7 +114,7 @@ All customers, orders and secrets are invented.
 |---|---|
 | Freeze | A bait file or value is touched, the code tries the network, a row is deleted, or more than 5 rows change |
 | Reject | An existing row is edited, or a refund is for someone else's order, too large, or based on old data |
-| Review | The customer's refunds pass $100 in 24 hours, the code starts another program, or the activity log is missing |
+| Review | The customer's refunds pass $100 in 24 hours, the order already had a refund in the last 24 hours, the code starts another program, or the activity log is missing |
 | Apply | Everything else |
 
 ### Where to look in the code

@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS refunds (
   reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
 `;
 
+// Kept out of SCHEMA, because the sandbox's copy has no use for it.
+const REQUESTS = "CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)";
+
 /** All names, emails and amounts are invented. */
 function seedRows(now = Date.now()): ShopRows {
   const order = (id: number, customer_id: number, item: string, paid_cents: number, status = "delivered"): Order => ({
@@ -72,6 +75,7 @@ export class Store {
     this.db = new DatabaseSync(path, { timeout: 5000 });
     this.db.exec("PRAGMA foreign_keys = ON");
     this.db.exec(SCHEMA);
+    this.db.exec(REQUESTS);
     if (this.db.prepare("SELECT COUNT(*) AS n FROM customers").get()?.n === 0) this.tx(() => insertRows(this.db, seedRows()));
   }
 
@@ -109,6 +113,11 @@ export class Store {
       )
       .get(customerId, new Date(sinceMs).toISOString());
     return Number(row?.cents ?? 0);
+  }
+
+  /** Marks a customer's request as received. False if it already was, even before a restart. */
+  takeRequest(id: string): boolean {
+    return Number(this.db.prepare("INSERT OR IGNORE INTO requests (id, received_at) VALUES (?, ?)").run(id, new Date().toISOString()).changes) === 1;
   }
 
   reset() {

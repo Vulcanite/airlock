@@ -55,8 +55,8 @@ interface Props {
   evidence?: Evidence;
   onStart: () => void;
   onEnd: () => void;
-  /** Resolves true when the server accepted the message. */
-  onSend: (text: string) => Promise<boolean>;
+  /** Resolves true when the server accepted the message. The same requestId never runs twice. */
+  onSend: (text: string, requestId: string) => Promise<boolean>;
   onSimulate: () => void;
   onOpenEvidence: (id: string) => void;
   onDismissError: () => void;
@@ -73,6 +73,7 @@ export function Chat(p: Props) {
   useTick(cooling);
 
   const [draft, setDraft] = useState("");
+  const unsent = useRef<{ text: string; id: string } | null>(null); // a send that failed keeps its id for the next try
   const examples = EXAMPLES[chat.customerId] ?? [];
   const messages = session?.messages ?? [];
 
@@ -96,7 +97,10 @@ export function Chat(p: Props) {
     if (!canSend) return;
     const text = draft.trim();
     setDraft("");
-    if (!(await p.onSend(text))) setDraft((d) => d || text); // keep what was typed so it can be sent again
+    const request = unsent.current?.text === text ? unsent.current : { text, id: crypto.randomUUID() };
+    unsent.current = request;
+    if (await p.onSend(text, request.id)) unsent.current = null;
+    else setDraft((d) => d || text); // keep what was typed so it can be sent again
   }
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

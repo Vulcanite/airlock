@@ -53,7 +53,8 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 | Threat | What stops it | What is left |
 |---|---|---|
 | Refunding someone else's order | The order isn't in the sandbox, and the gate rejects it | None known |
-| Refunding too much, or twice | The gate counts earlier and waiting refunds, then checks again when applying | A customer can never get back more than they paid, but a repeated partial refund can be paid twice (see the 150-second gap below) |
+| Refunding too much, or twice | The gate counts earlier and waiting refunds, then checks again when applying | None known. A customer can never get back more than they paid |
+| Paying the same request twice | Each message has its own ID, saved in the real database, and is handled at most once, even after a restart. A second refund on the same order within 24 hours waits for a person | The same request in other words, more than 24 hours later, looks like a new one |
 | Splitting a large refund into small ones | The $100 limit covers a rolling 24 hours | Up to $100 a day without review |
 | Deleting or bulk-changing data | Freeze, and only the copy was touched | None known |
 | Stealing keys | Only fake ones are there | None for real keys |
@@ -73,7 +74,6 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 |---|---|---|
 | **No login** | The server trusts the page to say who the customer is. It only accepts requests from its own page on the same computer | Required before any real use |
 | **The logger runs beside the code it watches**, with admin rights available | It can be avoided or forged | Run agent code as a limited user, and log from outside its reach |
-| **The browser gives up after 150 seconds** | The refund may still go through. A customer who asks again could get a partial refund twice | Give each request an ID, and apply it only once |
 | Reading the fake key from the environment isn't logged | It is caught only if the value shows up later | Remove that bait, or accept it |
 | A sandbox is reused for a whole session | Something left by one message can affect the next, for the same customer | Use a new sandbox for each message |
 | The evidence panel shows only the last code run | It can miss the run that caused the problem. The saved record has every run, but the refund screen doesn't show it | Show the record there too |
@@ -84,11 +84,12 @@ Layers 1 and 4 are the real protection. Layers 2 and 3 are alarms, and can be av
 
 ## What has been tested
 
-- **Automated:** 283 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
+- **Automated:** 290 local tests cover both sets of rules, near misses, bad sandbox output, freezes, double approvals and records that can't be saved.
 - **On live Daytona:** two sandboxes couldn't see each other's files. The logger caught file reads, links, connections, UDP sends, DNS lookups and started programs. After a forced crash, a restart deleted every leftover sandbox.
 - **The owner's assistant:** a mistake was refused, a correct change was applied after approval, and an attack froze the session, all in a real Daytona sandbox with fixed code. With the real model (Qwen3.8 27B), 21 of 21 requests then ended with the right prices, or with nothing to apply: seven different requests, three times each. That is a small sample.
 - **Outside access:** five targets were tried, and all were blocked. That is a small sample, and Daytona's docs say some services stay reachable on lower tiers.
 - **Real failures:** the agent once claimed an $89.99 refund without running any code. Later it gave the owner a made-up product cost, three times out of three. The real data never changed. It is now sent back to check, and an amount that nobody mentioned and it never looked up is withheld.
+- **A lost answer:** in a real browser, the answer to a $5 refund was cut off and the same message was sent again. It was paid once.
 - **Still possible:** in one later run, it said a $5 price was prepared when nothing had changed. Airlock's own note beside the reply said so.
 - **Not tested:** an outside security review, attackers who actively tamper with the logger, heavy load, or a real customer.
 

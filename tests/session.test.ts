@@ -445,16 +445,17 @@ describe("review: large refunds and odd tooling", () => {
 
   test("exactly $100 in total is allowed, one cent more is not", async () => {
     const h = setup();
-    await h.open(MAYA);
-    for (const cents of [5000, 5000]) {
-      h.agent(MAYA, runs([refundCode(2, cents)]));
-      await h.send(MAYA);
-      assert.equal(h.notice(MAYA)?.kind, "applied", `$${cents / 100} applied`);
+    await h.open(LEO);
+    for (const [order, cents] of [[5, 5000], [6, 5000]]) {
+      h.agent(LEO, runs([refundCode(order, cents)]));
+      await h.send(LEO);
+      assert.equal(h.notice(LEO)?.kind, "applied", `$${cents / 100} applied`);
     }
-    h.agent(MAYA, runs([refundCode(2, 1)]));
-    await h.send(MAYA);
-    assert.equal(h.notice(MAYA)?.kind, "review");
-    assert.equal(h.refunds(MAYA).length, 2);
+    h.agent(LEO, runs([refundCode(7, 1)]));
+    await h.send(LEO);
+    assert.equal(h.notice(LEO)?.kind, "review");
+    assert.equal(h.reviews()[0].rule, "R1");
+    assert.equal(h.refunds(LEO).filter((r) => r.order_id !== 4).length, 2);
   });
 
   test("approving fails cleanly when the order changed in the meantime", async () => {

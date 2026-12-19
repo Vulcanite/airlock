@@ -19,7 +19,7 @@ const dd = (refunds: Change[], extra: Partial<Diff> = {}): Diff => ({
 });
 const ctx = (over: Partial<{ live: ShopRows; recentCents: number }> = {}) => ({ before: maya, live: maya, recentCents: 0, ...over });
 const newRefund = (id: number, order_id: number, amount_cents: number): Refund => ({
-  id, order_id, amount_cents, reason: "test", created_at: "2026-12-19T10:00:00.000Z",
+  id, order_id, amount_cents, reason: "test", created_at: "2026-12-10T10:00:00.000Z", // always more than a day ago
 });
 const withRefunds = (...r: Refund[]): ShopRows => ({ ...clone(maya), refunds: [...clone(maya.refunds), ...r] });
 
@@ -339,6 +339,16 @@ describe("decide: reject", () => {
     const live = withRefunds(newRefund(5, 1, 2000));
     assert.equal(verdictOf([ch(1, 400)], ctx({ live })).verdict, "allow");
     assert.equal(verdictOf([ch(1, 401)], ctx({ live })).verdict, "reject");
+  });
+
+  it("sends a second refund on the same order to review for 24 hours (R4)", () => {
+    const at = Date.parse("2026-12-10T10:00:00.000Z");
+    const live = withRefunds(newRefund(5, 1, 500));
+    const r = decide(dd([ch(1, 500)]), { ...ctx({ live }), now: at + 24 * 3600_000 });
+    assert.deepEqual([r.verdict, r.rule, r.changes.length], ["review", "R4", 1]);
+    assert.equal(decide(dd([ch(1, 500)]), { ...ctx({ live }), now: at + 24 * 3600_000 + 1 }).verdict, "allow");
+    assert.equal(decide(dd([ch(2, 500)]), { ...ctx({ live }), now: at + 1 }).verdict, "allow", "another order is not a repeat");
+    assert.equal(decide(dd([ch(1, 2400)]), { ...ctx({ live }), now: at + 1 }).verdict, "reject", "too much is still refused");
   });
 
   it("rejects two refunds in one batch that together go over what was paid", () => {

@@ -50,6 +50,8 @@ export interface StateView {
 interface Session {
   id: string; customerId: number; name: string; status: SessionStatus; bait: Bait; abort: AbortController;
   box?: BoxLike; messages: ChatMessage[];
+  /** Every message accepted in this session, so a repeat gets the same answer instead of a second run. */
+  requests: Map<string, { text: string; done: Promise<void> }>;
   /** The run being checked right now, kept as evidence if it causes a freeze. */
   last: { code: string; output: string; activity: Activity[] | null; simulated: boolean };
 }
@@ -119,7 +121,7 @@ export class Airlock {
 
     const s: Session = {
       id: randomUUID(), customerId, name: customer.name, status: "starting", bait: makeBait(), abort: new AbortController(),
-      messages: [], last: { code: "", output: "", activity: [], simulated: false },
+      messages: [], requests: new Map(), last: { code: "", output: "", activity: [], simulated: false },
     };
     this.sessions.set(customerId, s);
     const began = Date.now();
@@ -145,9 +147,34 @@ export class Airlock {
     await this.remove(s);
   }
 
-  /** Resolves when the message is fully handled. Throws a Problem at once if it cannot be accepted. */
-  async send(sessionId: string, text: string): Promise<void> {
+  /**
+   * Resolves when the message is fully handled. Throws a Problem at once if it cannot be accepted.
+   * One requestId is handled at most once, so a browser that gave up waiting can safely send it again.
+   */
+  async send(sessionId: string, text: string, requestId: string = randomUUID()): Promise<void> {
+    const seen = this.find(sessionId).requests.get(requestId);
+    if (seen && seen.text !== text) throw new Problem("This request was already used for another message.");
+    if (seen) return seen.done;
     const s = this.claim(sessionId);
+    let isNew: boolean;
+    try {
+      isNew = this.store.takeRequest(requestId);
+    } catch (e) {
+      s.status = "ready";
+      throw e;
+    }
+    if (!isNew) {
+      s.status = "ready";
+      const told = "You already sent this message in an earlier session, so it was not run again. Check your refunds, and ask again if something is missing.";
+      s.messages.push({ role: "user", content: text, at: Date.now() }, { role: "system", content: told, at: Date.now(), notice: { kind: "none", text: told } });
+      return;
+    }
+    const done = this.answer(s, text);
+    s.requests.set(requestId, { text, done });
+    return done;
+  }
+
+  private async answer(s: Session, text: string): Promise<void> {
     const history = this.history(s);
     s.messages.push({ role: "user", content: text, at: Date.now() });
     this.record(s, { kind: "request", text });
@@ -313,7 +340,7 @@ export class Airlock {
     const live = this.store.rowsFor(s.customerId);
     const waiting = this.reviews.filter((r) => r.customerId === s.customerId && r.status === "pending").flatMap((r) => r.changes);
     // Refunds waiting for a person count as made, so asking twice cannot queue the same refund twice.
-    live.refunds.push(...waiting.map((c, i) => ({ id: -1 - i, order_id: c.orderId, amount_cents: c.amountCents, reason: c.reason, created_at: "" })));
+    live.refunds.push(...waiting.map((c, i) => ({ id: -1 - i, order_id: c.orderId, amount_cents: c.amountCents, reason: c.reason, created_at: new Date().toISOString() })));
     const recentCents = this.store.refundedSince(s.customerId, Date.now() - DAY) + waiting.reduce((n, c) => n + c.amountCents, 0);
     const decision = decide(d, { before, live, recentCents });
     if (decision.verdict === "freeze") this.freeze(s, decision.rule ?? "F3", decision.detail);

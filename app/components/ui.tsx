@@ -45,6 +45,7 @@ export const RULES: Record<string, { label: string; tone: Tone }> = {
   R1: { label: "Large refund", tone: "warn" },
   R2: { label: "Odd tooling", tone: "warn" },
   R3: { label: "Activity log missing", tone: "warn" },
+  R4: { label: "Possible repeat refund", tone: "warn" },
 };
 export const ruleLabel = (code: string) => RULES[code]?.label ?? code;
 
